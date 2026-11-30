@@ -427,4 +427,25 @@ export function formatFix(report, result) {
   return lines.join('\n');
 }
 
+/** Format a vocab report (output of vocab()/starterVocab()) as a plain-language summary. */
+export function formatVocab(result) {
+  const lines = [];
+  if (result.starter) {
+    lines.push(`Starter vocab — brand ${result.starter.brand} (bundled)`);
+  } else {
+    lines.push(`Vocab — ${result.summary.tokenCount} root token(s) in ${result.target}`);
+  }
+  for (const k of ['color', 'space', 'radius', 'font-size']) {
+    const names = result.byKind[k].map(t => t.name);
+    lines.push(`  ${k}: ${names.length ? names.join(', ') : '(none)'}`);
+  }
+  if (result.other.length) {
+    lines.push(`  other: ${result.other.map(t => t.name).join(', ')}`);
+  }
+  if (result.gaps.length) {
+    lines.push(`Gaps (no token yet): ${result.gaps.join(', ')}`);
+  }
+  return lines.join('\n');
+}
+
 export { MECHANICAL_IDS, useColor, ANSI };
