@@ -8,6 +8,35 @@ new capabilities bump the minor version, fixes and polish bump the patch version
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-11-30
+
+### Added
+
+- **Generation-side integration** — a read-only layer that keeps generation
+  token-first *before* files land on disk, complementing the post-hoc audit.
+  - `polish vocab <target>` (or `--starter=<brand>`) — structured vocab of
+    root tokens grouped by kind (color / space / radius / font-size) with
+    `gaps` for empty categories; `--starter` emits a starter vocab from a
+    bundled brand (vercel, stripe, linear, notion, anthropic, github,
+    shadcn, figma).
+  - `polish instructions [<target>]` — the token contract text (always use
+    `var(--name)`, never raw literals), with the project's allowed root
+    tokens embedded when a target is passed.
+  - `polish preflight <file> [--vocab=dir]` — read-only check of a file's
+    hardcoded literals against a vocab; unmatched literals get a suggested
+    name `--{kind}-{n}`. Exit 0 = clean, 1 = drift found.
+  - **Candidate marker escape hatch** — `/* polish: candidate */` (CSS /
+    SCSS / Less), `// polish: candidate` (JS / TS / JSX / TSX / MJS / CJS),
+    and `<!-- polish: candidate -->` (HTML); Vue / Svelte accept any of the
+    three. The case-sensitive marker must sit on the same line as the value
+    it exempts.
+  - `polish_vocab` and `polish_preflight` MCP tools, plus the
+    `polish_token_contract` prompt via the MCP `prompts` capability (the
+    server now advertises `capabilities.prompts`).
+  - Node API exports `vocab`, `starterVocab`, `instructions`, and `preflight`
+    from the package root, with matching type declarations and three new
+    package subpath exports (`./vocab`, `./instructions`, `./preflight`).
+
 ## [1.10.1] - 2026-11-27
 
 ### Fixed

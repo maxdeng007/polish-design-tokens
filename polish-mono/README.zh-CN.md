@@ -215,6 +215,9 @@ polish apply <patches.json> [--summary]    # 应用补丁（创建 .backup 文�
 polish rollback <backups.json> [--target=dir] [--summary]  # 从 apply 运行的备份清单恢复文件
 polish confirm <decisions.json> [--target=dir] [--summary]  # 应用设计师确认的判断性决策
 polish seed  <target> [--output=dir] [--force] [--summary]   # 从字面簇生成草稿 tokens.css + tokens.seed.json
+polish vocab <target> [--starter=brand] [--summary]   # 读取根令牌（或品牌起始集）作为结构化词汇表（只读）
+polish instructions [<target>]                        # 打印令牌合约文本，便于粘贴进 AI 工具（只读）
+polish preflight <file> [--vocab=dir] [--summary]     # 检查文件硬编码字面量是否偏离词汇表；有偏离则退出 1（只读）
 polish doctor [--install] [--summary]      # 检查可选依赖；--install 自动安装缺失项
 polish explain <finding-type>              # 解释某类发现的含义与修复方法
 polish mcp                     # 启动 MCP 服务器（stdin/stdout 上的 JSON-RPC）
@@ -285,6 +288,27 @@ polish report ./my-project --ignore=node_modules  # 跳过目录
 
 HTML 完全自包含——不依赖外部 CSS、JS 或网络请求——可邮件分享、放入仓库或离线打开。
 
+### 生成侧集成
+
+Polish 在两个世界工作：审计磁盘上已有的内容，并在文件生成之前帮助保持令牌优先。生成侧层**完全只读**——不会静默重写任何内容。
+
+- `polish vocab <target>` — 根令牌的结构化词汇表，按类别（color / space / radius / font-size）分组，`gaps` 列出没有令牌的类别。`--starter=<brand>` 从内置品牌（vercel、stripe、linear、notion、anthropic、github、shadcn、figma）生成起始词汇表。
+- `polish instructions [<target>]` — 令牌合约文本：始终使用 `var(--name)`，绝不使用原始字面量；候选豁免标记 `/* polish: candidate */`；用 `polish preflight` / `polish check` 验证。传入 target 可内联嵌入项目允许的根令牌。
+- `polish preflight <file> [--vocab=dir]` — 对照词汇表检查单个文件的硬编码字面量。未匹配的字面量获得建议名称 `--{kind}-{n}`。带候选标记的行单独列出并豁免匹配。退出 0 = 干净，1 = 发现偏离。
+
+候选标记：
+
+| 语言 | 形式 |
+|----------|------|
+| CSS / SCSS / Less | `/* polish: candidate */` |
+| JS / TS / JSX / TSX / MJS / CJS | `// polish: candidate` |
+| HTML | `<!-- polish: candidate -->` |
+| Vue / Svelte | 三种任选其一（按语言识别） |
+
+标记区分大小写，且必须出现在它所豁免的硬编码值所在的同一行。
+
+**MCP：** 服务器通过 MCP `prompts` 能力暴露 `polish_vocab` 和 `polish_preflight` 工具，以及 `polish_token_contract` 提示，让代理无需手动粘贴即可获得合约。
+
 ## 交互式向导
 
 不带参数运行 `polish`（或运行 `polish wizard`）即启动交互式向导，逐步引导你完成完整流水线——审计、计划、确认、补丁、应用——每一步都有确认提示。无需重定向 JSON 文件，无需记忆命令参数。
@@ -327,7 +351,7 @@ polish
 
 ## MCP 服务器
 
-polish 通过 Model Context Protocol 暴露 10 个工具，因此任何 AI 编程代理（Qoder、Claude 等）都能驱动完整流水线。
+polish 通过 Model Context Protocol 暴露 12 个工具，因此任何 AI 编程代理（Qoder、Claude 等）都能驱动完整流水线。
 
 添加到你的 MCP 配置（`mcp.json`、`.mcp.json` 或你的代理配置）：
 
@@ -369,6 +393,12 @@ polish 通过 Model Context Protocol 暴露 10 个工具，因此任何 AI 编�
 | `polish_doctor` | 检查可选依赖和环境健康状态 |
 | `polish_style_lookup` | 查询品牌 DESIGN.md 设计令牌数据 |
 | `polish_seed` | 从重复字面值生成草稿 tokens.css + tokens.seed.json |
+| `polish_vocab` | 根令牌的结构化词汇表（或通过 `starter` 使用品牌起始集） |
+| `polish_preflight` | 对照词汇表对代码文本进行只读的生成时检查 |
+
+服务器还通过 MCP `prompts` 能力暴露一个**提示**：
+
+- `polish_token_contract` — 供代理使用的令牌合约文本（可选 `target` 参数会内联嵌入项目允许的根令牌）。
 
 ## Node.js API
 

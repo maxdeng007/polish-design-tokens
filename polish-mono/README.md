@@ -215,6 +215,9 @@ polish apply <patches.json> [--summary]    # Apply patches (creates .backup file
 polish rollback <backups.json> [--target=dir] [--summary]  # Restore files from an apply run backup manifest
 polish confirm <decisions.json> [--target=dir] [--summary]  # Apply designer-confirmed judgmental decisions
 polish seed  <target> [--output=dir] [--force] [--summary]   # Generate a draft tokens.css + tokens.seed.json from literal clusters
+polish vocab <target> [--starter=brand] [--summary]   # Read root tokens (or a brand starter) as a structured vocab (read-only)
+polish instructions [<target>]                        # Print the token contract text for pasting into an AI tool (read-only)
+polish preflight <file> [--vocab=dir] [--summary]     # Check a file's hardcoded literals against a vocab; exit 1 if drift (read-only)
 polish doctor [--install] [--summary]      # Check optional deps; --install auto-installs missing ones
 polish explain <finding-type>              # Explain what a finding type means and how to fix it
 polish mcp                       # Start MCP server (JSON-RPC over stdin/stdout)
@@ -285,6 +288,36 @@ polish report ./my-project --ignore=node_modules  # Skip directories
 
 The HTML is fully self-contained — no external CSS, JS, or network requests — so you can share it by email, drop it in a repo, or open it offline.
 
+### Generation-side integration
+
+Polish works in two worlds: it audits what's on disk, and it helps generation stay token-first before files exist. The generation-side layer is **entirely read-only** — nothing is rewritten silently.
+
+- `polish vocab <target>` — structured vocab of root tokens, grouped by kind
+  (color / space / radius / font-size), with `gaps` listing categories that
+  have no token. `--starter=<brand>` emits a starter vocab from a bundled
+  brand (vercel, stripe, linear, notion, anthropic, github, shadcn, figma).
+- `polish instructions [<target>]` — the token contract text: always use
+  `var(--name)`, never raw literals; the candidate escape-hatch marker
+  `/* polish: candidate */`; verify with `polish preflight` / `polish check`.
+  Pass a target to embed the project's allowed root tokens inline.
+- `polish preflight <file> [--vocab=dir]` — checks one file's hardcoded
+  literals against a vocab. Unmatched literals get a suggested name
+  `--{kind}-{n}`. Lines carrying the candidate marker are listed separately
+  and exempted from matching. Exit 0 = clean, 1 = drift found.
+
+The candidate marker:
+
+| Language | Form |
+|----------|------|
+| CSS / SCSS / Less | `/* polish: candidate */` |
+| JS / TS / JSX / TSX / MJS / CJS | `// polish: candidate` |
+| HTML | `<!-- polish: candidate -->` |
+| Vue / Svelte | any of the three (language-aware) |
+
+The marker is case-sensitive and must appear on the same line as the hardcoded value it exempts.
+
+**MCP:** the server exposes `polish_vocab` and `polish_preflight` tools plus the `polish_token_contract` prompt (via the MCP `prompts` capability) so agents get the contract without pasting it by hand.
+
 ## Interactive Wizard
 
 Running `polish` with no arguments (or `polish wizard`) launches an interactive wizard that walks you through the entire pipeline — audit, plan, confirm, diff, and apply — step by step with confirmation prompts. No JSON files to redirect, no command flags to remember.
@@ -327,7 +360,7 @@ Without `--summary`, all commands output raw JSON for piping and programmatic us
 
 ## MCP Server
 
-polish exposes 10 tools via the Model Context Protocol, so any AI coding agent (Qoder, Claude, etc.) can drive the full pipeline.
+polish exposes 12 tools via the Model Context Protocol, so any AI coding agent (Qoder, Claude, etc.) can drive the full pipeline.
 
 Add to your MCP config (`mcp.json`, `.mcp.json`, or your agent's config):
 
@@ -369,6 +402,12 @@ Available tools:
 | `polish_doctor` | Check optional dependencies and environment health |
 | `polish_style_lookup` | Query brand DESIGN.md design token data |
 | `polish_seed` | Generate a draft tokens.css + tokens.seed.json from repeated literal values |
+| `polish_vocab` | Structured vocab of root tokens (or a brand starter with `starter`) |
+| `polish_preflight` | Read-only generation-time check of code text against a vocab |
+
+The server also exposes a **prompt** via the MCP `prompts` capability:
+
+- `polish_token_contract` — the token contract instructions text for agents (optional `target` argument embeds the project's allowed root tokens).
 
 ## Node.js API
 
