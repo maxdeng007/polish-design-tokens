@@ -96,3 +96,31 @@ test('parseJs: non-CSS-context string is not collected', () => {
   const r = parseSource('const doc = "color: #fff";', 'a.js');
   assert.equal(r.literals.length, 0);
 });
+
+test('parseJs: JSX camelCase style props are collected with kebab property and correct kind', () => {
+  const src = 'const C = () => <div style={{ backgroundColor: "#fff", borderColor: "#e5e7eb", borderRadius: "8px", fontSize: "14px" }} />;';
+  const r = parseSource(src, 'a.jsx');
+  assert.equal(r.literals.length, 4);
+  const byProp = Object.fromEntries(r.literals.map(l => [l.property, l]));
+  assert.equal(byProp['background-color'].kind, 'color');
+  assert.equal(byProp['background-color'].value, '#fff');
+  assert.equal(byProp['border-color'].kind, 'color');
+  assert.equal(byProp['border-radius'].kind, 'radius');
+  assert.equal(byProp['border-radius'].value, '8px');
+  assert.equal(byProp['font-size'].kind, 'font-size');
+  assert.equal(byProp['font-size'].value, '14px');
+});
+
+test('parseJs: setProperty with camelCase property is collected', () => {
+  const r = parseSource("el.setProperty('backgroundColor', '#fff');", 'a.js');
+  assert.equal(r.literals.length, 1);
+  assert.equal(r.literals[0].value, '#fff');
+  assert.equal(r.literals[0].property, 'background-color');
+  assert.equal(r.literals[0].kind, 'color');
+});
+
+test('parseJs: camelCase keys outside the literal whitelist are not collected', () => {
+  const r = parseSource('const A = () => <div style={{ fontWeight: "700", marginLeft: "8px" }} />;', 'a.jsx');
+  assert.equal(r.literals.length, 0);
+});
+

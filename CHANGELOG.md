@@ -8,6 +8,33 @@ new capabilities bump the minor version, fixes and polish bump the patch version
 
 ## [Unreleased]
 
+## [1.13.1] - 2026-11-30
+
+### Fixed
+
+- **JSX camelCase style properties are now scanned** — `parse.js` normalizes
+  JS style-object keys (`backgroundColor`, `borderColor`, `borderRadius`,
+  `fontSize`, …) to kebab-case at the extraction entry point, so React /
+  Next.js style objects are no longer missed by `seed`/`confirm` and
+  `check` stops reporting a false "clean" while literals remain.
+  `setProperty('backgroundColor', …)` is covered too.
+- **Literal clusters no longer merge across kinds** — clustering is now keyed
+  by kind + normalized value, so the same value used by different properties
+  (e.g. 24px as `padding` and as `font-size`) forms separate clusters and
+  never names one semantics into the other. `tokens.seed.json` `map[]` entries
+  now carry the cluster `kind`, and `polish confirm` matches decisions by
+  value **and** kind (kind-less decisions keep the legacy value-only
+  behaviour). The ambiguity refusal is scoped to same value + kind.
+
+### Changed
+
+- `polish confirm` diagnostics (medium-confidence naming note, unmatched
+  decisions) now print to **stderr**, keeping stdout a pure JSON document
+  when `--summary` is absent.
+- `--summary` apply output now points at the backup manifest
+  (`Backup manifest: included in the JSON output (run without --summary)`)
+  when backups were written.
+
 ## [1.13.0] - 2026-11-30
 
 ### Added

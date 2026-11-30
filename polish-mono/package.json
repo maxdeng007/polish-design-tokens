@@ -1,6 +1,6 @@
 {
   "name": "polish-design-tokens",
-  "version": "1.13.0",
+  "version": "1.13.1",
   "description": "Make AI-generated pages maintainable — scan for hardcoded values, audit design tokens, and apply fixes with backups",
   "type": "module",
   "bin": {

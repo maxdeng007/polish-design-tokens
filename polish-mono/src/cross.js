@@ -44,7 +44,10 @@ function familyOf(name) {
 }
 
 /**
- * Cluster literal occurrences by normalized value (spec §6.3).
+ * Cluster literal occurrences by kind + normalized value (spec §6.3).
+ * The kind is part of the key: the same value used by different properties
+ * (e.g. 24px as padding and as font-size) must stay separate clusters —
+ * merging them would name one semantics and leak it into the other.
  * Reports clusters with a total count >= 2. Suggested names come from
  * suggestName() (semantic when the confidence gate allows, ordinal
  * --{kind}-{ordinal} otherwise); ordinals number every cluster of a kind
@@ -54,11 +57,12 @@ function familyOf(name) {
 function clusterLiterals(literals, existingNames) {
   const byKey = new Map();
   for (const l of literals || []) {
-    if (!l || !l.normalized) continue;
-    if (!byKey.has(l.normalized)) {
-      byKey.set(l.normalized, { value: l.value, normalized: l.normalized, kind: l.kind, occurrences: [] });
+    if (!l || !l.normalized || !l.kind) continue;
+    const key = `${l.kind} ${l.normalized}`;
+    if (!byKey.has(key)) {
+      byKey.set(key, { value: l.value, normalized: l.normalized, kind: l.kind, occurrences: [] });
     }
-    byKey.get(l.normalized).occurrences.push(l);
+    byKey.get(key).occurrences.push(l);
   }
   const clusters = [...byKey.values()].filter(c => c.occurrences.length >= 2);
   clusters.sort((a, b) => a.kind.localeCompare(b.kind) || a.normalized.localeCompare(b.normalized));

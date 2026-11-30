@@ -190,6 +190,9 @@ export function formatApply(result, opts = {}) {
   lines.push(`${c(ANSI.green, 'Applied:')}  ${applied} patches`);
   lines.push(`${failed > 0 ? c(ANSI.red, 'Failed:') : 'Failed:'}   ${failed} patches`);
   lines.push(`${c(ANSI.blue, 'Backups:')}  ${backups} files`);
+  if (backups > 0) {
+    lines.push(`Backup manifest: included in the JSON output (run without --summary)`);
+  }
 
   if ((result.rolledBack || []).length) {
     lines.push(`${c(ANSI.yellow, 'Rolled back:')} ${result.rolledBack.length} files (execution failure)`);

@@ -128,7 +128,7 @@ const DIMENSION_RE = /^-?\d*\.?\d+(?:px|rem|em|ex|ch|vw|vh|vmin|vmax|cm|mm|in|pt
 
 function isCssLikeKey(key) {
   if (!key) return false;
-  const k = key.toLowerCase();
+  const k = normalizeProp(key);
   return k.startsWith('--') || k.includes('-') || CSS_PROPS.has(k);
 }
 
@@ -686,12 +686,12 @@ function parseJs(text, file, opts) {
   // same comments-only masked text: comments are gone, strings stay intact so
   // quoted values are visible.
   const litLineAt = lineCounter(text);
-  const litRe = /(?:^|[,{;\s])(color|background|border-color|padding|gap|font-size|border-radius)\s*:\s*(["'])([^"']*)\2/gi;
+  const litRe = /(?:^|[,{;\s])([A-Za-z][A-Za-z0-9-]*)\s*:\s*(["'])([^"']*)\2/gi;
   while ((m = litRe.exec(codeText))) {
     literals.push(...extractLiterals(m[1], m[3], { file, line: litLineAt(m.index) + 1 }));
   }
   const litSpLineAt = lineCounter(text);
-  const litSpRe = /setProperty\(\s*(["'])(color|background|border-color|padding|gap|font-size|border-radius)\1\s*,\s*(["'])([^"']*)\3/gi;
+  const litSpRe = /setProperty\(\s*(["'])([A-Za-z][A-Za-z0-9-]*)\1\s*,\s*(["'])([^"']*)\3/gi;
   while ((m = litSpRe.exec(codeText))) {
     literals.push(...extractLiterals(m[2], m[4], { file, line: litSpLineAt(m.index) + 1 }));
   }
@@ -922,8 +922,16 @@ function normalizeValue(value) {
  * value is skipped — no partial collection. Values containing var() are
  * skipped: they are references, not literals.
  */
+/** camelCase (JS style objects) → kebab-case (CSS spelling, the map's authority). */
+function normalizeProp(prop) {
+  return String(prop || '')
+    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+    .toLowerCase();
+}
+
 function extractLiterals(prop, value, ctx) {
-  const kind = LITERAL_PROPS.get(String(prop || '').toLowerCase());
+  const kebab = normalizeProp(prop);
+  const kind = LITERAL_PROPS.get(kebab);
   if (!kind) return [];
   const raw = String(value || '').replace(/\s*!important\s*$/i, '').trim();
   if (!raw || /\bvar\s*\(/i.test(raw)) return [];
@@ -935,7 +943,7 @@ function extractLiterals(prop, value, ctx) {
         value: component,
         normalized: normalizeValue(component),
         kind,
-        property: prop,
+        property: kebab,
         selector: ctx.selector || null,
         file: ctx.file,
         line: ctx.line

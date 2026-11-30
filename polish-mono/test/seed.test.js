@@ -26,9 +26,10 @@ test('seed writes tokens.css and tokens.seed.json with derived decisions', () =>
   assert.deepEqual(seedJson.map.map(m => m.chosenName), ['--color-text', '--space-2']);
   assert.equal(seedJson.decisions.length, 2);
   assert.deepEqual(seedJson.decisions, [
-    { action: 'tokenize', value: '#fff', to: '--color-text' },
-    { action: 'tokenize', value: '8px', to: '--space-2' }
+    { action: 'tokenize', value: '#fff', kind: 'color', to: '--color-text' },
+    { action: 'tokenize', value: '8px', kind: 'space', to: '--space-2' }
   ]);
+  assert.deepEqual(seedJson.map.map(m => m.kind), ['color', 'space'], 'map[] carries the cluster kind');
   assert.deepEqual(seedJson.map.map(m => m.namingConfidence), ['medium', 'medium']);
   assert.equal(result.tokenCount, 2);
   assert.equal(result.clusterCount, 2);
@@ -108,7 +109,7 @@ test('seed: property + component selector yields a high-confidence name that con
   const { confirm: resolveDecisions } = await import('../src/confirm.js');
   const { apply } = await import('../src/apply.js');
   const { scan } = await import('../src/scan.js');
-  const decisions = seedJson.map.map(m => ({ action: 'tokenize', value: m.value, to: m.chosenName }));
+  const decisions = seedJson.map.map(m => ({ action: 'tokenize', value: m.value, kind: m.kind, to: m.chosenName }));
   const resolved = resolveDecisions(decisions, scan(target), target);
   assert.equal(resolved.unmatched.length, 0);
   const applied = await apply(resolved.patches, target);
@@ -121,3 +122,24 @@ test('seed: property + component selector yields a high-confidence name that con
   assert.doesNotMatch(tokensCss, /--color-surface-card: #fff; \/\* provisional/);
   fs.rmSync(TMP, { recursive: true, force: true });
 });
+
+test('seed keeps same-value-different-kind clusters as two tokens in tokens.css', () => {
+  const target = path.join(TMP, 'split');
+  fs.mkdirSync(target, { recursive: true });
+  fs.writeFileSync(
+    path.join(target, 'a.css'),
+    'a { padding: 24px; }\nb { padding: 24px; }\nc { font-size: 24px; }\nd { font-size: 24px; }\n',
+    'utf8'
+  );
+  const result = seed(target);
+  const seedJson = JSON.parse(fs.readFileSync(result.seedFile, 'utf8'));
+  assert.equal(seedJson.map.length, 2, '24px becomes a space and a font-size map entry');
+  const byKind = new Map(seedJson.map.map(m => [m.kind, m]));
+  assert.match(byKind.get('space').chosenName, /^--space-/);
+  assert.match(byKind.get('font-size').chosenName, /^--font-size-/);
+  const css = fs.readFileSync(result.tokensCss, 'utf8');
+  assert.match(css, new RegExp(`${byKind.get('space').chosenName}: 24px;`));
+  assert.match(css, new RegExp(`${byKind.get('font-size').chosenName}: 24px;`));
+  fs.rmSync(TMP, { recursive: true, force: true });
+});
+

@@ -189,6 +189,29 @@ test('cross does not normalize named colors into one cluster', () => {
   fs.rmSync(TMP_DIR, { recursive: true, force: true });
 });
 
+test('cross splits clusters by kind: same value under different properties stays separate', () => {
+  fs.mkdirSync(TMP_DIR, { recursive: true });
+  fs.writeFileSync(
+    path.join(TMP_DIR, 'a.css'),
+    'a { padding: 24px; }\nb { padding: 24px; }\nc { font-size: 24px; }\nd { font-size: 24px; }\n',
+    'utf8'
+  );
+  const report = cross(scan(TMP_DIR));
+  const clusters = report.findings
+    .filter(f => f.id === 'literal-cluster')
+    .map(f => f.evidence[0]);
+  assert.equal(clusters.length, 2, '24px splits into a space cluster and a font-size cluster');
+  const space = clusters.find(c => /^--space-/.test(c.suggestedName));
+  const fontSize = clusters.find(c => /^--font-size-/.test(c.suggestedName));
+  assert.ok(space, 'a space-named cluster exists');
+  assert.ok(fontSize, 'a font-size-named cluster exists');
+  assert.equal(space.count, 2);
+  assert.equal(fontSize.count, 2);
+  assert.equal(space.files[0].lines.join(','), '1,2');
+  assert.equal(fontSize.files[0].lines.join(','), '3,4');
+  fs.rmSync(TMP_DIR, { recursive: true, force: true });
+});
+
 test('cross suggested names are semantic with deterministic ordinal fallback', () => {
   fs.mkdirSync(TMP_DIR, { recursive: true });
   fs.writeFileSync(

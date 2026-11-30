@@ -21,9 +21,10 @@
  * are merged into ONE replace patch per line, so apply() never sees two
  * patches whose `before` is identical. One `add` patch is appended per
  * undeclared `to` target in tokens.css. Two decisions mapping the same
- * normalized value to different token names, or two decisions with
+ * value AND kind to different token names, or two decisions with
  * different values mapping to the same token name, are ambiguous and
- * refuse the whole run.
+ * refuse the whole run. Same value under different kinds (e.g. 24px as
+ * padding and as font-size) is NOT ambiguous — the kinds split them.
  */
 
 import fsSync from 'fs';
@@ -99,12 +100,12 @@ export function confirm(decisions, graph, target = process.cwd()) {
   const literals = graph.literals || [];
   const declared = new Set(decls.map(d => d.name));
 
-  // Ambiguity pre-check (spec §4.5.3): two decisions mapping the same
-  // normalized value to different names refuse the entire run. The reverse
-  // — two decisions with different values mapping to the same name — is
-  // equally ambiguous: the declaration can only hold one value, so the
-  // other literal's var() references would silently resolve to the wrong
-  // value. Refuse the whole run in that case too.
+  // Ambiguity pre-check (spec §4.5.3): two decisions mapping the same value
+  // AND kind to different names refuse the entire run. The reverse — two
+  // decisions with different values mapping to the same name — is equally
+  // ambiguous: the declaration can only hold one value, so the other
+  // literal's var() references would silently resolve to the wrong value.
+  // Refuse the whole run in that case too.
   const tokenTargetByValue = new Map();
   const valueByTokenTarget = new Map();
   for (const d of decisions) {
@@ -113,7 +114,7 @@ export function confirm(decisions, graph, target = process.cwd()) {
       unmatched.push({ decision: d, reason: `invalid token name "${d.to}" — must start with "--"` });
       continue;
     }
-    const key = normalizeValue(d.value);
+    const key = `${d.kind || ''} ${normalizeValue(d.value)}`;
     if (tokenTargetByValue.has(key) && tokenTargetByValue.get(key) !== d.to) {
       throw new Error(
         `Ambiguous tokenize decisions: value ${d.value} maps to both ` +
@@ -208,7 +209,13 @@ export function confirm(decisions, graph, target = process.cwd()) {
         // Invalid token names were already reported during the pre-check;
         // skip them here so no patches are generated for a rejected decision.
         if (typeof d.to !== 'string' || !d.to.startsWith('--')) break;
-        const occurrences = literals.filter(l => l.normalized === normalizeValue(d.value));
+        // Kind constraint: a decision's kind selects which occurrences it
+        // may rewrite (same value under different kinds is legal). Decisions
+        // without a kind (hand-written / legacy seed files) fall back to the
+        // value-only behaviour.
+        const occurrences = literals.filter(
+          l => l.normalized === normalizeValue(d.value) && (l.kind === d.kind || !d.kind)
+        );
         if (occurrences.length === 0) {
           unmatched.push({ decision: d, reason: `value ${d.value} not found in re-scan` });
           break;
@@ -235,7 +242,7 @@ export function confirm(decisions, graph, target = process.cwd()) {
         }
         if (needsAdd.has(d.to)) {
           needsAdd.delete(d.to);
-          pendingAdds.set(d.to, occurrences[0].value);
+          pendingAdds.set(d.to, { value: occurrences[0].value, kind: d.kind });
         }
         break;
       }
@@ -270,18 +277,22 @@ export function confirm(decisions, graph, target = process.cwd()) {
       findingId: 'literal-cluster'
     });
   }
-  for (const [to, value] of pendingAdds) {
+  for (const [to, entry] of pendingAdds) {
+    const { value, kind } = entry;
     // Seed flow: tokens.css already carries a provisional declaration for
     // this value. The name is a seed product (kind-prefixed: ordinal
     // --{kind}-{n} or a semantic --color-{role}(-{variant}) / --{kind}-{step}
     // from P2 naming), so match by kind prefix + value rather than the old
     // ordinal-only shape. Rename it to the chosen name instead of appending
     // a duplicate — the old name would linger in the :root block and an EOF
-    // append would put the new one outside any block (invalid CSS).
+    // append would put the new one outside any block (invalid CSS). The
+    // kind prefix constraint keeps two same-value tokens (e.g. 24px as
+    // --space-6 and --font-size-6) from both grabbing the first declaration.
     const provisional = decls.find(
       d => d.file === 'tokens.css' &&
         /^--(color|space|radius|font-size)-/.test(d.name) &&
-        normalizeValue(d.raw) === normalizeValue(value)
+        normalizeValue(d.raw) === normalizeValue(value) &&
+        (!kind || d.name.startsWith(`--${kind}-`))
     );
     if (provisional) {
       patches.push({

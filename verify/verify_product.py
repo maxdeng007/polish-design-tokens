@@ -189,6 +189,22 @@ def verify(pkg, results, repo_root):
                   p_check.returncode == 0 and "literal-cluster" not in p_check.stdout,
                   f"exit={p_check.returncode}")
 
+    # --- v1.13.1: content-level E2E assertions (fix regression gate) ----
+    # These read the post-confirm source files directly, so a re-audit that
+    # reports "clean" while literals remain cannot pass.
+    card_jsx = (dir_init / "components" / "Card.jsx").read_text(encoding="utf-8")
+    leftover = re.findall(
+        r"(backgroundColor|borderColor|borderRadius|fontSize):\s*'(?!var\(--)[^']*'", card_jsx)
+    tokenized = re.findall(
+        r"(backgroundColor|borderColor|borderRadius|fontSize):\s*'var\(--", card_jsx)
+    results.check("E2E: JSX camelCase style props fully tokenized",
+                  not leftover and len(tokenized) == 4,
+                  f"leftover={leftover}, var()-refs={len(tokenized)}/4")
+    index_html = (dir_init / "index.html").read_text(encoding="utf-8")
+    results.check("E2E: font-size does not reference a space token",
+                  "font-size: var(--space-" not in index_html,
+                  "no font-size → var(--space-*) reference in index.html")
+
     # --- P1: polish agent init — three platforms, one contract --------
     dir_agent = work / "agent-rules"
     dir_agent.mkdir()
@@ -285,11 +301,11 @@ def verify(pkg, results, repo_root):
 
     # --- version / CHANGELOG sync --------------------------------------
     version = pkg_json.get("version")
-    results.check("package version is 1.13.0 (P2 target)", version == "1.13.0", f"version={version}")
+    results.check("package version is 1.13.1 (v1.13.1 target)", version == "1.13.1", f"version={version}")
     changelog = (repo_root / "CHANGELOG.md").read_text(encoding="utf-8") \
         if (repo_root / "CHANGELOG.md").exists() else ""
-    results.check("CHANGELOG has a [1.13.0] entry", "## [1.13.0]" in changelog,
-                  "entry present" if "## [1.13.0]" in changelog else "entry missing")
+    results.check("CHANGELOG has a [1.13.1] entry", "## [1.13.1]" in changelog,
+                  "entry present" if "## [1.13.1]" in changelog else "entry missing")
 
     print(f"\nworkdir: {work}")
     return work

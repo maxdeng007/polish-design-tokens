@@ -283,6 +283,63 @@ test('confirm reports a tokenize decision whose value is gone as unmatched', () 
   cleanup();
 });
 
+test('confirm tokenize kind constraint: a space decision never rewrites font-size occurrences', () => {
+  const dir = makeProject(':root {\n  --space-1: 24px;\n}\n', {
+    'a.css': 'a { padding: 24px; }\nb { font-size: 24px; }\n'
+  });
+  const graph = scan(dir);
+  const { patches, unmatched } = confirm(
+    [{ action: 'tokenize', value: '24px', kind: 'space', to: '--space-1' }],
+    graph,
+    dir
+  );
+  assert.equal(unmatched.length, 0);
+  const byFile = new Map(patches.filter(p => p.type === 'replace').map(p => [p.file, p]));
+  assert.equal(byFile.get('a.css').after, 'a { padding: var(--space-1); }');
+  assert.equal(byFile.has('b.css'), false, 'font-size occurrences are not touched by a space decision');
+  cleanup();
+});
+
+test('confirm resolves same-value-different-kind decisions to two tokens, zero unmatched', async () => {
+  const dir = makeProject(':root {\n  --space-6: 24px;\n  --font-size-6: 24px;\n}\n', {
+    'a.css': 'a { padding: 24px; }\n',
+    'b.css': 'b { font-size: 24px; }\n'
+  });
+  const graph = scan(dir);
+  const { patches, unmatched } = confirm(
+    [
+      { action: 'tokenize', value: '24px', kind: 'space', to: '--space-6' },
+      { action: 'tokenize', value: '24px', kind: 'font-size', to: '--font-size-6' }
+    ],
+    graph,
+    dir
+  );
+  assert.equal(unmatched.length, 0);
+  const result = await apply(patches, dir);
+  assert.equal(result.failed.length, 0);
+  const a = fs.readFileSync(path.join(dir, 'a.css'), 'utf8');
+  const b = fs.readFileSync(path.join(dir, 'b.css'), 'utf8');
+  assert.ok(a.includes('padding: var(--space-6)'), 'padding tokenized to the space token');
+  assert.ok(b.includes('font-size: var(--font-size-6)'), 'font-size tokenized to the font-size token');
+  assert.ok(!b.includes('--space-6'), 'font-size must not reference a space token');
+  cleanup();
+});
+
+test('confirm keeps kind-less tokenize decisions matching by value alone (legacy seed files)', () => {
+  const dir = makeProject(':root {\n  --space-1: 24px;\n}\n', {
+    'a.css': 'a { padding: 24px; }\nb { padding: 24px; }\n'
+  });
+  const graph = scan(dir);
+  const { patches, unmatched } = confirm(
+    [{ action: 'tokenize', value: '24px', to: '--space-1' }],
+    graph,
+    dir
+  );
+  assert.equal(unmatched.length, 0);
+  assert.equal(patches.filter(p => p.type === 'replace').length, 2);
+  cleanup();
+});
+
 test('confirm reports an invalid token name as unmatched', () => {
   const dir = makeProject(':root {\n  --color-1: #fff;\n}\n', {
     'a.css': 'a { color: #fff; }\nb { color: #fff; }\n'

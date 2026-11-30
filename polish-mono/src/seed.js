@@ -19,10 +19,10 @@ const SEED_JSON = 'tokens.seed.json';
 
 /** Render the derived tokens.css draft from the naming map (spec §6.4). */
 function renderTokensCss(values, map) {
-  const byValue = new Map(map.map(m => [m.value, m]));
+  const byValue = new Map(map.map(m => [`${m.value}|${m.kind}`, m]));
   const lines = [':root {'];
   for (const v of values) {
-    const entry = byValue.get(v.value);
+    const entry = byValue.get(`${v.value}|${v.kind}`);
     const name = entry.chosenName;
     const files = v.files.length;
     const where = `${v.count}× in ${files} file${files === 1 ? '' : 's'}`;
@@ -58,12 +58,13 @@ export function seed(target, opts = {}) {
   }));
   const map = clusters.map(c => ({
     value: c.value,
+    kind: c.kind,
     chosenName: c.suggestedName,
     provisional: c.namingConfidence !== 'high',
     namingConfidence: c.namingConfidence,
     suggestionBasis: c.suggestionBasis
   }));
-  const decisions = map.map(m => ({ action: 'tokenize', value: m.value, to: m.chosenName }));
+  const decisions = map.map(m => ({ action: 'tokenize', value: m.value, kind: m.kind, to: m.chosenName }));
   const naming = {
     high: map.filter(m => m.namingConfidence === 'high').length,
     medium: map.filter(m => m.namingConfidence === 'medium').length,

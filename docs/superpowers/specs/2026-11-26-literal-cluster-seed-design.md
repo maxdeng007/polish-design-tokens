@@ -209,10 +209,10 @@ New module `src/seed.js` exporting `seed(target, opts) → SeedResult`.
     }
   ],
   "map": [
-    { "value": "#0a0a0a", "chosenName": "--color-1", "provisional": true }
+    { "value": "#0a0a0a", "kind": "color", "chosenName": "--color-1", "provisional": true }
   ],
   "decisions": [
-    { "action": "tokenize", "value": "#0a0a0a", "to": "--color-1" }
+    { "action": "tokenize", "value": "#0a0a0a", "kind": "color", "to": "--color-1" }
   ]
 }
 ```
@@ -241,9 +241,11 @@ New decision action:
 Confirm semantics:
 
 1. Re-scan the target (fresh `literals`).
-2. For each decision, locate occurrences by normalized value.
-3. **Ambiguity check:** if two decisions map the same value to different
-   `to` names, refuse the entire run with an error (no patches).
+2. For each decision, locate occurrences by normalized value **and kind**
+   (a `kind`-less decision matches by value alone, for hand-written files).
+3. **Ambiguity check:** if two decisions map the same value **and kind** to
+   different `to` names, refuse the entire run with an error (no patches).
+   Same value under different kinds is legal — the kinds split them.
 4. **Unmatched reporting:** a decision whose value is found in zero
    occurrences is reported in the result's `unmatched` array with a reason —
    never silently dropped.
@@ -318,13 +320,17 @@ Values containing `var()` are skipped (they are references, not literals).
   clusters. No name→hex map is added to the literal pipeline.
 - **Units are not converted.** `8px` and `0.5rem` are different clusters;
   `normalizeValue`'s existing semantics apply.
-- Clustering key: `normalizeValue(value)` — the same function `scan()` uses
-  for conflict bucketing, so literal-cluster and conflict agree on what
+- Clustering key: **kind + normalized value** (`\`${kind} ${normalizeValue(value)}\``).
+  The kind is part of the key: the same value used by different properties
+  (24px as padding and as font-size) must stay separate clusters — merging
+  them would name one semantics and leak it into the other. Within a kind,
+  `normalizeValue`'s existing semantics apply, the same function `scan()`
+  uses for conflict bucketing, so literal-cluster and conflict agree on what
   "same value" means for everything `normalizeValue` does cover.
 
 ### 6.3 Clustering and threshold
 
-- Cluster key: normalized value.
+- Cluster key: kind + normalized value.
 - **Report when total occurrence count ≥ 2.** A value appearing once in one
   file is not reported (noise).
 - Locations are grouped by file, with a list of line numbers per file;
@@ -361,7 +367,7 @@ Values containing `var()` are skipped (they are references, not literals).
 | Condition | Behavior |
 |---|---|
 | `to` name invalid (not starting with `--`) | Refuse the decision; reported as unmatched with reason |
-| Same value mapped to two different `to` names | Ambiguity error; entire confirm run refused, no patches |
+| Same value + kind mapped to two different `to` names | Ambiguity error; entire confirm run refused, no patches |
 | Decision value not found in re-scan | Reported in `unmatched`; run continues with remaining decisions; exit 1 |
 | `tokens.css` / `tokens.seed.json` exists at seed time | Refuse listing paths; `--force` overwrites |
 | Patch `before` mismatch at apply time | Existing behavior: pre-validation abort / execution rollback — no new paths |

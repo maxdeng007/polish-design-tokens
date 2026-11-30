@@ -276,7 +276,7 @@ async function main() {
     // decisions from the cached `decisions` array.
     const decisions = Array.isArray(data.map)
       ? [
-          ...data.map.map(m => ({ action: 'tokenize', value: m.value, to: m.chosenName })),
+          ...data.map.map(m => ({ action: 'tokenize', value: m.value, kind: m.kind, to: m.chosenName })),
           ...(Array.isArray(data.decisions)
             ? data.decisions.filter(d => d.action !== 'tokenize')
             : [])
@@ -287,11 +287,11 @@ async function main() {
     if (Array.isArray(data.map)) {
       const medium = data.map.filter(m => m.namingConfidence === 'medium');
       if (medium.length) {
-        console.log(`Note: ${medium.length} suggestion(s) carry medium-confidence names — review map[].chosenName before applying:`);
+        console.error(`Note: ${medium.length} suggestion(s) carry medium-confidence names — review map[].chosenName before applying:`);
         for (const m of medium.slice(0, 5)) {
-          console.log(`  - ${m.value} → ${m.chosenName} (${m.suggestionBasis})`);
+          console.error(`  - ${m.value} → ${m.chosenName} (${m.suggestionBasis})`);
         }
-        if (medium.length > 5) console.log(`  … and ${medium.length - 5} more`);
+        if (medium.length > 5) console.error(`  … and ${medium.length - 5} more`);
       }
     }
     const target = resolve(targetFlag || process.cwd());
@@ -307,8 +307,8 @@ async function main() {
       process.exit(1);
     }
     if (unmatched.length) {
-      console.log(`Unmatched decisions (${unmatched.length}):`);
-      for (const u of unmatched) console.log(`  - ${u.reason}`);
+      console.error(`Unmatched decisions (${unmatched.length}):`);
+      for (const u of unmatched) console.error(`  - ${u.reason}`);
     }
     const result = await apply(patches, target);
     if (summaryFlag) {
