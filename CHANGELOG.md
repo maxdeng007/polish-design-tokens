@@ -8,6 +8,54 @@ new capabilities bump the minor version, fixes and polish bump the patch version
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-11-30
+
+### Added
+
+- **`polish init`** — one-command onboarding with three auto-detected modes
+  (`generate` when root tokens exist, `migrate` when only hardcoded literals
+  exist, `greenfield` for a fresh project). `migrate` reuses `seed` to
+  draft `tokens.css` + `tokens.seed.json`; all modes write the token
+  contract into `AGENTS.md` as a managed section
+  (`<!-- polish:start -->` … `<!-- polish:end -->`) that re-running replaces
+  idempotently without swallowing user content. Flags: `--mode`,
+  `--starter=<brand>` (greenfield), `--agent`, `--force`. Files that init
+  would overwrite wholesale are refused without `--force` and every write
+  goes through the shared backup/atomic-write/rollback path — init never
+  modifies source style files.
+- **`polish agent init --claude|--cursor|--windsurf`** — writes agent rule
+  files (`.claude/skills/polish/SKILL.md`, `.cursor/rules/polish.mdc`,
+  `.windsurfrules`) as thin wrappers around the single-source contract text
+  from `instructions` (semantically identical per platform, never
+  independently maintained). `polish init --agent=<platform>` writes them
+  in one step. Windsurf is a managed-section file; Claude/Cursor rule files
+  are refused without `--force`.
+- **Node API** — `init()`, `agentInit()`, `agentRulePaths()`,
+  `renderAgentRule()`, plus `INIT_MODES` / `AGENT_PLATFORMS` constants,
+  exported from the package root with bundled type declarations.
+- **Shared safety primitives** — `src/lib/safe-write.js` (backup + atomic
+  write, extracted from `apply`) and `src/lib/managed.js` (managed-section
+  upsert) used by init, agent rules, and apply.
+
+### Changed
+
+- **`polish demo`'s printed next-step chain switched** from
+  `seed → confirm → check` to `init → confirm → check` — the demo fixture
+  is now consumed by `polish init` end to end (P1 acceptance chain:
+  `demo → init → confirm → re-audit`).
+- **`apply` refactored** to use the shared `lib/safe-write.js` primitives;
+  backup and atomic-write behavior is unchanged (full test suite green).
+- **READMEs (EN + ZH) updated**: `polish init` is now the 30-second entry
+  point for both journeys, the commands table gains `init` and
+  `agent init`, and the Agent integration section documents the three
+  platform rule files.
+
+### Notes
+
+- P1 migrate naming calibration: draft token names remain
+  `--{kind}-{ordinal}` shells — semantic auto-naming is P2. P1 delivers
+  the working `init → confirm → re-audit` flow, not the naming experience.
+
 ## [1.11.1] - 2026-11-30
 
 ### Added

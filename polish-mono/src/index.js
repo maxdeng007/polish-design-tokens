@@ -19,8 +19,10 @@ import { vocab, starterVocab } from './vocab.js';
 import { instructions } from './instructions.js';
 import { preflight } from './preflight.js';
 import { createDemo } from './demo.js';
+import { init, INIT_MODES } from './init.js';
+import { agentInit, agentRulePaths, renderAgentRule, AGENT_PLATFORMS } from './agent-rule.js';
 
-export { plan, PRIORITY_ORDER, MECHANICAL_IDS, JUDGMENTAL_IDS, generateDiffs, confirm, apply, rollback, measure, runWizard, generateReport, seed, vocab, starterVocab, instructions, preflight, createDemo };
+export { plan, PRIORITY_ORDER, MECHANICAL_IDS, JUDGMENTAL_IDS, generateDiffs, confirm, apply, rollback, measure, runWizard, generateReport, seed, vocab, starterVocab, instructions, preflight, createDemo, init, INIT_MODES, agentInit, agentRulePaths, renderAgentRule, AGENT_PLATFORMS };
 
 /**
  * Extract tokens from a directory.

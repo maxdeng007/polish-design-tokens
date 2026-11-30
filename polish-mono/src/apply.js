@@ -45,6 +45,7 @@ import fsSync from 'fs';
 import path from 'path';
 
 import { rollback } from './rollback.js';
+import { backupFile, atomicWriteFile } from './lib/safe-write.js';
 
 /**
  * Resolve a path to its physical (symlink-resolved) form. If the path
@@ -188,25 +189,12 @@ export async function apply(patches, target = process.cwd()) {
     const { relFile, absFile, valid } = state;
     let { lines } = state;
     try {
-      // Back up once per file for this run. The first run to touch a file
-      // creates `<file>.backup` (the original content). Later runs snapshot
-      // their pre-run content to `<file>.backup.<runId>` — the original
-      // `.backup` is never overwritten, and every run stays independently
-      // rollback-able via its own manifest entry.
-      let backupPath = absFile + '.backup';
-      let backupExists = false;
-      try {
-        await fs.access(backupPath);
-        backupExists = true;
-      } catch {}
-      if (!backedUp.has(absFile)) {
-        if (backupExists) {
-          backupPath = `${absFile}.backup.${runId}`;
-        }
-        await fs.copyFile(absFile, backupPath);
+      // Back up once per file for this run (.backup / .backup.<runId>
+      // semantics live in lib/safe-write.js).
+      const backupPath = await backupFile(absFile, runId, backedUp);
+      if (backupPath) {
         backupCount++;
         backups.push({ runId, file: relFile, backup: backupPath });
-        backedUp.add(absFile);
       }
 
       // Sort by line descending so that `add` patches at higher lines don't
@@ -261,15 +249,7 @@ export async function apply(patches, target = process.cwd()) {
       // Write atomically: stage the new content in a temp file next to the
       // target and rename it into place, so a crash mid-write can never leave
       // a half-written file behind.
-      const nextContent = lines.join('\n');
-      const tmpFile = `${absFile}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      try {
-        await fs.writeFile(tmpFile, nextContent, 'utf8');
-        await fs.rename(tmpFile, absFile);
-      } catch (e) {
-        await fs.rm(tmpFile, { force: true }).catch(() => {});
-        throw e;
-      }
+      await atomicWriteFile(absFile, lines.join('\n'));
       writtenThisRun.push({ file: absFile, runId, backup: backupPath });
     } catch (e) {
       // Execution-time failure: undo every file this run already wrote.

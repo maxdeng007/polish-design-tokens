@@ -10,26 +10,24 @@ Works as a CLI, an MCP server for AI coding agents, or a Node.js module. Zero ru
 
 ## 30-second start
 
-No project needed — `polish demo` writes a realistic AI-generated sample into a temp directory and prints the exact commands to run next:
+One command, two journeys. Point `polish init` at a directory and it detects where you are and writes the token contract into `AGENTS.md` — plus a draft token file when it's a messy AI-generated project. No repo handy? Try it on the built-in sample first:
 
 ```bash
-npx polish-design-tokens demo
+npx polish-design-tokens demo     # write a realistic AI-generated sample into a temp dir
+npx polish-design-tokens init <that-dir>
 ```
 
 ```
-polish demo — sample AI-generated project
-  Written to: /tmp/polish-demo-aAosLn
-  index.html · styles.css · components/Card.jsx
-  8 repeated literal value(s) — ready to tokenize
+Polish initialized (migrate mode)
+  49 literal(s) → 8 candidate tokens in tokens.css
+  Names are inferred with confidence; review tokens.seed.json
 
 Next:
-  polish seed /tmp/polish-demo-aAosLn              # draft tokens.css + tokens.seed.json
-  #   review/edit the names in tokens.seed.json
   polish confirm tokens.seed.json --target=/tmp/polish-demo-aAosLn
   polish check /tmp/polish-demo-aAosLn --summary   # re-audit: expect zero literal clusters
 ```
 
-Run those three commands and you've seen the whole loop: detect repeated literals → confirm token names → re-audit clean. Then point the same commands at your own project.
+`init` picks the mode automatically: **generate** when root tokens already exist, **migrate** when only hardcoded literals are found, **greenfield** for a fresh project. Run the two commands above and you've seen the whole loop: detect repeated literals → confirm token names → re-audit clean. Then point the same commands at your own project.
 
 ## The problem it solves
 
@@ -46,16 +44,15 @@ AI generators produce code that *works* but doesn't *age well*. Three symptoms s
 **A. Before generation (stop new debt)** — for new projects, decide the tokens *before* the AI writes the page:
 
 ```bash
+polish init .            # fresh project: writes the contract into AGENTS.md (greenfield mode)
 polish vocab . --summary            # what tokens exist (or start from a brand: --starter=linear)
-polish instructions . > AGENTS.md   # paste the contract: never raw literals, always var(--name)
 polish preflight page.jsx --vocab=. # check one generated file before it lands
 ```
 
 **B. After generation (pay off old debt)** — for existing AI-generated projects:
 
 ```bash
-polish demo                         # or run seed directly on your project
-polish seed <target>                # draft tokens.css + tokens.seed.json from repeated literals
+polish init <target>              # detects migrate mode: draft tokens.css + tokens.seed.json + contract
 #   review and edit the names in tokens.seed.json (the only human decision)
 polish confirm tokens.seed.json --target=<target>
 polish check <target> --summary     # re-audit: expect zero literal clusters
@@ -68,6 +65,8 @@ Both journeys use the same core commands — no vocab/seed/confirm vocabulary re
 ```bash
 polish                                 # Launch the interactive wizard
 polish demo  [--target=dir]            # Write a reproducible sample AI-generated project, print next commands
+polish init  [target] [--mode=auto|generate|migrate|greenfield] [--starter=brand] [--agent=claude|cursor|windsurf|none] [--force]  # One-command onboarding: detect the mode, write the token contract (+ draft tokens for migrate)
+polish agent init [--claude] [--cursor] [--windsurf] [--target=dir] [--force]  # Write agent rule files for Claude Code / Cursor / Windsurf
 polish wizard [--target=dir] [--ignore=a,b]  # Guided pipeline with confirmation prompts
 polish audit  <target> [--ignore=a,b] [--summary]  # Scan and output findings
 polish check  <target> [--ignore=a,b]              # Health check: read-only summary, exit code = errors
@@ -108,6 +107,16 @@ polish mcp                       # Start MCP server (JSON-RPC over stdin/stdout)
 
 12 tools cover the full loop — `polish_audit`, `polish_seed`, `polish_confirm`-adjacent pipeline tools, the generation-side `polish_vocab` / `polish_preflight`, and the `polish_token_contract` prompt so agents get the contract without pasting it by hand.
 
+**Agent rules** — install the contract straight into your agent's rule files, no copy-paste:
+
+```bash
+polish agent init --claude      # .claude/skills/polish/SKILL.md
+polish agent init --cursor      # .cursor/rules/polish.mdc
+polish agent init --windsurf    # .windsurfrules (managed section)
+```
+
+All three files carry the same contract text — `polish init --agent=<platform>` writes them in one step alongside the onboarding. Re-running a managed file replaces only the polish section; the Claude/Cursor rule files are refused without `--force`.
+
 **Install prompt** — for non-technical users, paste this into any AI chat and the agent installs and audits for you:
 
 ```text
@@ -131,7 +140,7 @@ Do NOT apply any fixes or modify any files. Install, audit, and report only.
 ## How it works, and boundaries
 
 - **Read-only by default** — `audit`, `check`, `vocab`, `instructions`, `preflight` never write files.
-- **Human in the loop** — `confirm` is the only path that rewrites source, and it only applies decisions you've confirmed. Every write is backed up (`.backup`) and a failed run rolls back.
+- **Human in the loop** — `init` only prepares files (`AGENTS.md`, `tokens.css`, rule files) and never touches source style files; `confirm` is the only path that rewrites source, and it only applies decisions you've confirmed. Every write is backed up (`.backup`) and a failed run rolls back.
 - **Static analysis, no runtime** — scans CSS/SCSS/LESS/HTML/JS/TS/Vue/Svelte source. Runtime measurement is available via the exported `measure()` function for `runtime-drift` and `hardcoded` findings.
 - **What it doesn't do** — no SaaS or hosted dashboard, no general-purpose linter (Stylelint handles syntax; polish handles token *relationships*), no telemetry, no LLM middleware. One tool, one job: make AI-generated pages maintainable.
 
@@ -172,12 +181,13 @@ findings.json → [polish plan] → plan.json → [polish diff] → patches.json
 ## Node.js API
 
 ```javascript
-import { audit, runPipeline, seed, preflight, createDemo } from 'polish-design-tokens';
+import { audit, runPipeline, seed, preflight, createDemo, init, agentInit } from 'polish-design-tokens';
 
 const { graph, findings, plan, patches } = runPipeline('./my-project'); // scan → audit → plan → diff (no apply)
 
-const demo = createDemo();          // write the sample project (the demo command's fixture)
-const seedResult = seed('./my-project');   // draft tokens.css + tokens.seed.json
+const demo = createDemo();                    // write the sample project (the demo command's fixture)
+const initResult = await init('./my-project'); // one-command onboarding: detect mode, write contract (+ draft tokens)
+const agentResult = await agentInit('./my-project', { platforms: ['claude', 'cursor'] });
 ```
 
 TypeScript definitions are bundled — no `@types` package needed. Full signatures: [docs/api-reference.md](docs/api-reference.md).

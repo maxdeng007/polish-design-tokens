@@ -271,11 +271,54 @@ export function formatDemo(result) {
     `  ${result.clusterCount} repeated literal value(s) — ready to tokenize`,
     '',
     'Next:',
-    `  polish seed ${result.target}                       # draft tokens.css + tokens.seed.json`,
+    `  polish init ${result.target}                    # migrate mode: draft tokens + contract`,
     `  #   review/edit the names in tokens.seed.json`,
     `  polish confirm tokens.seed.json --target=${result.target}`,
     `  polish check ${result.target} --summary             # re-audit: expect zero literal clusters`,
   ];
+  return lines.join('\n');
+}
+
+/** Format an init result (output of init()) as a plain-language summary. */
+export function formatInit(result) {
+  const lines = [];
+  lines.push(c(ANSI.bold, `Polish initialized (${result.mode} mode)`));
+
+  if (result.mode === 'migrate') {
+    lines.push(`  ${result.literalCount} literal(s) → ${result.clusterCount} candidate tokens in tokens.css`);
+    lines.push('  Names are inferred with confidence; review tokens.seed.json');
+  } else if (result.mode === 'generate') {
+    lines.push(`  ${result.rootTokenCount} root token(s) already present — contract written to AGENTS.md (managed section)`);
+  } else {
+    if (result.starter) {
+      lines.push(`  tokens.css written from starter "${result.starter}" — review the values before use`);
+    } else {
+      lines.push('  tokens.css scaffold + contract written to AGENTS.md (managed section)');
+    }
+  }
+
+  const rels = result.writes.map(w => path.basename(w.rel));
+  lines.push(`  Written: ${rels.join(', ')}`);
+  lines.push(`  ${c(ANSI.blue, `Backups: ${result.backups.length}`)} file(s)`);
+
+  lines.push('');
+  lines.push('Next:');
+  for (const n of result.next) lines.push(`  ${n}`);
+
+  return lines.join('\n');
+}
+
+/** Format an agent rule result (output of agentInit()) as a plain-language summary. */
+export function formatAgentInit(result) {
+  const lines = [];
+  lines.push(c(ANSI.bold, 'Agent rule installed'));
+  for (const w of result.written) {
+    lines.push(`  ${c(ANSI.cyan, w.platform)} → ${w.rel}`);
+  }
+  lines.push(`  ${c(ANSI.blue, `Backups: ${result.backups.length}`)} file(s)`);
+  lines.push('');
+  lines.push('Next:');
+  for (const n of result.next) lines.push(`  ${n}`);
   return lines.join('\n');
 }
 

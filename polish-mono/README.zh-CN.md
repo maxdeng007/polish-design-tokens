@@ -10,26 +10,24 @@
 
 ## 30 秒开始
 
-不需要自己的项目——`polish demo` 会把一个真实的 AI 生成样例写入临时目录，并打印接下来要敲的每条命令：
+一条命令，两条旅程。把 `polish init` 指向一个目录，它会自动判断你处在哪个阶段，并把令牌契约写入 `AGENTS.md`——如果是乱糟糟的 AI 生成项目，还会顺手生成一份令牌草稿。手边没有项目？先拿内置样例试：
 
 ```bash
-npx polish-design-tokens demo
+npx polish-design-tokens demo     # 把真实的 AI 生成样例写入临时目录
+npx polish-design-tokens init <那个目录>
 ```
 
 ```
-polish demo — sample AI-generated project
-  Written to: /tmp/polish-demo-aAosLn
-  index.html · styles.css · components/Card.jsx
-  8 repeated literal value(s) — ready to tokenize
+Polish initialized (migrate mode)
+  49 literal(s) → 8 candidate tokens in tokens.css
+  Names are inferred with confidence; review tokens.seed.json
 
 Next:
-  polish seed /tmp/polish-demo-aAosLn              # draft tokens.css + tokens.seed.json
-  #   review/edit the names in tokens.seed.json
   polish confirm tokens.seed.json --target=/tmp/polish-demo-aAosLn
   polish check /tmp/polish-demo-aAosLn --summary   # re-audit: expect zero literal clusters
 ```
 
-照这三条命令跑完，你就看完了整个闭环：发现重复字面量 → 确认令牌命名 → 复检清零。然后把同样的命令指向你自己的项目即可。
+`init` 自动判定模式：已有根令牌为 **generate**，只有硬编码字面量为 **migrate**，全新项目为 **greenfield**。跑完上面两条命令，你就看完了整个闭环：发现重复字面量 → 确认令牌命名 → 复检清零。然后把同样的命令指向你自己的项目即可。
 
 ## 它解决什么
 
@@ -46,16 +44,15 @@ AI 生成的代码"能跑"，但"不耐老"。几乎每个生成项目里都有�
 **A. 生成前（止住新债）** —— 新项目在 AI 写页面之前先立好规矩：
 
 ```bash
+polish init .            # 全新项目：把契约写入 AGENTS.md（greenfield 模式）
 polish vocab . --summary            # 现有令牌清单（或用品牌起步：--starter=linear）
-polish instructions . > AGENTS.md   # 契约文本：不写裸字面量，一律 var(--name)
 polish preflight page.jsx --vocab=. # 页面落地前先检查单个生成文件
 ```
 
 **B. 存量清理（还旧债）** —— 已有的 AI 生成项目：
 
 ```bash
-polish demo                         # 或直接对项目跑 seed
-polish seed <target>                # 从重复字面量生成 tokens.css + tokens.seed.json 草稿
+polish init <target>                # 判定 migrate 模式：生成 tokens.css + tokens.seed.json 草稿 + 契约
 #   在 tokens.seed.json 里审查并修改命名（唯一需要人做的决定）
 polish confirm tokens.seed.json --target=<target>
 polish check <target> --summary     # 复检：期望零 literal-cluster
@@ -68,6 +65,8 @@ polish check <target> --summary     # 复检：期望零 literal-cluster
 ```bash
 polish                                 # 启动交互式向导
 polish demo  [--target=dir]            # 生成可复现的 AI 生成样例项目，打印后续命令
+polish init  [target] [--mode=auto|generate|migrate|greenfield] [--starter=brand] [--agent=claude|cursor|windsurf|none] [--force]  # 一条命令完成接入：自动判定模式，写入令牌契约（migrate 时附令牌草稿）
+polish agent init [--claude] [--cursor] [--windsurf] [--target=dir] [--force]  # 为 Claude Code / Cursor / Windsurf 写入 agent 规则文件
 polish wizard [--target=dir] [--ignore=a,b]  # 带确认提示的引导式流水线
 polish audit  <target> [--ignore=a,b] [--summary]  # 扫描并输出发现
 polish check  <target> [--ignore=a,b]              # 健康检查：只读摘要，退出码 = 错误数
@@ -108,6 +107,16 @@ polish mcp                       # 启动 MCP 服务器（stdin/stdout JSON-RPC�
 
 12 个工具覆盖完整闭环——`polish_audit`、`polish_seed` 等流水线工具、生成侧的 `polish_vocab` / `polish_preflight`，以及 `polish_token_contract` prompt，agent 无需手动粘贴即可拿到契约。
 
+**Agent 规则** —— 把契约直接装进 agent 的规则文件，无需复制粘贴：
+
+```bash
+polish agent init --claude      # .claude/skills/polish/SKILL.md
+polish agent init --cursor      # .cursor/rules/polish.mdc
+polish agent init --windsurf    # .windsurfrules（managed section）
+```
+
+三个文件承载同一份契约文本——`polish init --agent=<平台>` 可以在接入时一步写入。managed 文件重复运行只替换 polish 段落；Claude/Cursor 规则文件没有 `--force` 会被拒绝覆盖。
+
 **安装提示** —— 非技术用户把下面这段粘贴给任意 AI 聊天工具，agent 会自动安装并审计：
 
 ```text
@@ -130,7 +139,7 @@ polish mcp                       # 启动 MCP 服务器（stdin/stdout JSON-RPC�
 ## 原理与边界
 
 - **默认只读** —— `audit`、`check`、`vocab`、`instructions`、`preflight` 从不写文件。
-- **人把关** —— `confirm` 是唯一会改写源码的路径，且只应用你确认过的决策。每次写入都有 `.backup` 备份，失败的运行会整体回滚。
+- **人把关** —— `init` 只生成文件（`AGENTS.md`、`tokens.css`、规则文件），绝不改动任何源样式文件；`confirm` 是唯一会改写源码的路径，且只应用你确认过的决策。每次写入都有 `.backup` 备份，失败的运行会整体回滚。
 - **静态分析，无运行时** —— 扫描 CSS/SCSS/LESS/HTML/JS/TS/Vue/Svelte 源码。运行时测量可使用导出的 `measure()` 函数，用于 `runtime-drift` 与 `hardcoded` 发现。
 - **不做的** —— 不做 SaaS 或托管 dashboard，不做通用 linter（语法交给 Stylelint，polish 管的是令牌*关系*），不做遥测，不做 LLM middleware。一个工具，一个任务：让 AI 生成的页面变成可维护的。
 
@@ -171,12 +180,13 @@ findings.json → [polish plan] → plan.json → [polish diff] → patches.json
 ## Node.js API
 
 ```javascript
-import { audit, runPipeline, seed, preflight, createDemo } from 'polish-design-tokens';
+import { audit, runPipeline, seed, preflight, createDemo, init, agentInit } from 'polish-design-tokens';
 
 const { graph, findings, plan, patches } = runPipeline('./my-project'); // scan → audit → plan → diff（不应用）
 
-const demo = createDemo();          // 写入样例项目（demo 命令的固定输入）
-const seedResult = seed('./my-project');   // 生成 tokens.css + tokens.seed.json 草稿
+const demo = createDemo();                    // 写入样例项目（demo 命令的固定输入）
+const initResult = await init('./my-project'); // 一条命令接入：判定模式、写入契约（含令牌草稿）
+const agentResult = await agentInit('./my-project', { platforms: ['claude', 'cursor'] });
 ```
 
 自带 TypeScript 类型声明，无需 `@types` 包。完整签名见 [docs/api-reference.md](docs/api-reference.md)。

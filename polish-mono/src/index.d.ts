@@ -222,4 +222,85 @@ export interface DemoResult {
  */
 declare function createDemo(opts?: { target?: string }): DemoResult;
 
-export { extract, audit, runPipeline, seed, vocab, starterVocab, instructions, preflight, createDemo };
+// Onboarding: polish init + polish agent init (v1.12.0).
+
+/** Valid init modes. */
+export const INIT_MODES: readonly string[];
+
+/** Valid agent platforms for agent rule files. */
+export const AGENT_PLATFORMS: readonly string[];
+
+/** A file written by init()/agentInit(), with its backup when the file existed. */
+export interface InitWrite {
+  file: string;
+  rel: string;
+  backup: string | null;
+  platform?: string;
+}
+
+/** A backup manifest entry, matching apply()'s manifest shape. */
+export interface InitBackup {
+  runId: string;
+  file: string;
+  backup: string;
+}
+
+/** Result of init(). */
+export interface InitResult {
+  /** The raw target argument, as a string. */
+  target: string;
+  /** Mode used: 'generate' | 'migrate' | 'greenfield'. */
+  mode: 'generate' | 'migrate' | 'greenfield';
+  /** Agent rule target used, or 'none'. */
+  agent: 'none' | string;
+  literalCount: number;
+  rootTokenCount: number;
+  clusterCount: number;
+  /** Bundled starter brand used for greenfield tokens.css, or null. */
+  starter: string | null;
+  writes: InitWrite[];
+  backups: InitBackup[];
+  /** Next-step commands, always printed after the run. */
+  next: string[];
+}
+
+/** Result of agentInit(). */
+export interface AgentInitResult {
+  target: string;
+  platforms: string[];
+  writes: InitWrite[];
+  backups: InitBackup[];
+  next: string[];
+}
+
+/**
+ * One-command onboarding: detect the mode from the target and write the
+ * token contract (AGENTS.md managed section) — plus a seed draft for
+ * migrate mode, or a tokens.css scaffold for greenfield mode.
+ */
+declare function init(
+  target: string,
+  opts?: {
+    mode?: 'auto' | 'generate' | 'migrate' | 'greenfield';
+    starter?: string;
+    agent?: 'none' | 'claude' | 'cursor' | 'windsurf';
+    force?: boolean;
+  },
+): Promise<InitResult>;
+
+/** Relative output paths for agent rule files on a set of platforms. */
+declare function agentRulePaths(
+  platforms: string[],
+  target?: string,
+): Array<{ platform: string; rel: string; abs: string }>;
+
+/** Render an agent rule file for a platform from the contract text. */
+declare function renderAgentRule(platform: string, contract: string, existing?: string): string;
+
+/** Write agent rule files for Claude Code / Cursor / Windsurf. */
+declare function agentInit(
+  target: string,
+  opts?: { platforms?: string[]; force?: boolean },
+): Promise<AgentInitResult>;
+
+export { extract, audit, runPipeline, seed, vocab, starterVocab, instructions, preflight, createDemo, init, agentInit, agentRulePaths, renderAgentRule };

@@ -1,20 +1,24 @@
 #!/usr/bin/env python3
 """
 verify_product.py — acceptance harness for the polish-design-tokens
-productization plan (P0: v1.11.1).
+productization plan (P0: v1.11.1, P1: v1.12.0).
 
 Usage:
     python3 verify_product.py                  # npm latest
-    python3 verify_product.py 1.11.1
+    python3 verify_product.py 1.12.0
     python3 verify_product.py --src /path/to/polish-mono
 
-Covers the product-level surface added in P0:
-  - `polish demo` produces reproducible sample content (the canonical
-    acceptance-chain fixture) and its seed chain works
-  - README first screens carry the one-line promise and the 30-second path
-  - npm description carries the same promise
-  - all 12 MCP tool descriptions carry the same promise with schema intact
-  - package version and CHANGELOG entry are in sync
+Covers the product-level surface:
+  P0 — `polish demo` produces reproducible sample content (the canonical
+    acceptance-chain fixture), README first screens carry the one-line
+    promise and the 30-second path, npm description carries the same
+    promise, all 12 MCP tool descriptions carry the same promise with
+    schema intact, version and CHANGELOG entry are in sync
+  P1 — `polish init` three modes (auto-detected), managed section
+    idempotent, no-force refusal listing conflicts, zero source-file
+    changes, demo → init → confirm → re-audit chain, and
+    `polish agent init` writing semantically identical rule files for
+    Claude Code / Cursor / Windsurf
 
 The bridge/generation behavior harnesses (verify_bridge.py /
 verify_generation.py) remain the regression gate for the audit pipeline.
@@ -104,6 +108,88 @@ def verify(pkg, results, repo_root):
                   tokens_css.exists() and seed_json.exists() and len(data.get("map", [])) > 0,
                   f"clusters={len(data.get('map', []))}; seed out: {seed.stdout.strip()[:120]}")
 
+    # --- P1: polish init chain (demo → init → confirm → re-audit) -------
+    dir_init = work / "demo-init"
+    dir_init.mkdir()
+    run(cli + ["demo", f"--target={dir_init}"], cwd=work, check=True)
+    before_init = tree_files(dir_init)
+    p_init = run(cli + ["init", str(dir_init), "--summary"], cwd=work)
+    results.check("init: auto-detects migrate mode on the demo fixture",
+                  p_init.returncode == 0 and "migrate" in p_init.stdout,
+                  (p_init.stdout.strip().splitlines() or ["no output"])[0][:100])
+    generated = {"tokens.css", "tokens.seed.json", "AGENTS.md"}
+    results.check("init: migrate writes tokens.css + tokens.seed.json + AGENTS.md",
+                  all((dir_init / f).exists() for f in generated), str(sorted(generated)))
+    agents_md = (dir_init / "AGENTS.md").read_text(encoding="utf-8")
+    results.check("init: AGENTS.md carries a managed section",
+                  "<!-- polish:start -->" in agents_md and "<!-- polish:end -->" in agents_md,
+                  "markers present")
+    after_init = tree_files(dir_init)
+    results.check("init: zero source-style files touched (only generated files added)",
+                  set(after_init) - set(before_init) == generated
+                  and all(after_init[k] == before_init[k] for k in before_init),
+                  f"added={sorted(set(after_init) - set(before_init))}")
+
+    p_init2 = run(cli + ["init", str(dir_init), "--summary"], cwd=work)
+    agents_md2 = (dir_init / "AGENTS.md").read_text(encoding="utf-8")
+    results.check("init: managed section is idempotent across re-runs (now generate mode)",
+                  agents_md2 == agents_md and "generate" in p_init2.stdout,
+                  "AGENTS.md byte-identical after re-run")
+
+    p_refuse = run(cli + ["init", str(dir_init), "--mode=migrate", "--summary"], cwd=work)
+    results.check("init: refuses existing files without --force and lists conflicts",
+                  p_refuse.returncode == 1 and "Refusing to overwrite" in p_refuse.stderr
+                  and "tokens.css" in p_refuse.stderr and "tokens.seed.json" in p_refuse.stderr,
+                  (p_refuse.stderr.strip().splitlines() or ["no stderr"])[0][:100])
+    p_force = run(cli + ["init", str(dir_init), "--mode=migrate", "--force", "--summary"], cwd=work)
+    results.check("init: --force overwrites existing files",
+                  p_force.returncode == 0 and "migrate" in p_force.stdout,
+                  "force run succeeded")
+
+    p_confirm = run(cli + ["confirm", str(dir_init / "tokens.seed.json"),
+                           f"--target={dir_init}", "--summary"], cwd=work)
+    results.check("init chain: confirm applies the seeded decisions",
+                  p_confirm.returncode == 0 and "applied" in p_confirm.stdout,
+                  (p_confirm.stdout.strip().splitlines() or ["no output"])[0][:100])
+    p_check = run(cli + ["check", str(dir_init), "--summary"], cwd=work)
+    results.check("init chain: re-audit is clean of literal clusters",
+                  p_check.returncode == 0 and "literal-cluster" not in p_check.stdout,
+                  f"exit={p_check.returncode}")
+
+    # --- P1: polish agent init — three platforms, one contract --------
+    dir_agent = work / "agent-rules"
+    dir_agent.mkdir()
+    p_agent = run(cli + ["agent", "init", "--claude", "--cursor", "--windsurf",
+                         f"--target={dir_agent}", "--summary"], cwd=work)
+    claude_md = dir_agent / ".claude" / "skills" / "polish" / "SKILL.md"
+    cursor_mdc = dir_agent / ".cursor" / "rules" / "polish.mdc"
+    windsurf_rules = dir_agent / ".windsurfrules"
+    results.check("agent init: writes all three platform rule files",
+                  p_agent.returncode == 0 and all(f.exists() for f in [claude_md, cursor_mdc, windsurf_rules]),
+                  f"exit={p_agent.returncode}")
+    for label, f in [("claude", claude_md), ("cursor", cursor_mdc), ("windsurf", windsurf_rules)]:
+        text = f.read_text(encoding="utf-8")
+        results.check(f"agent init: {label} rule carries the contract semantics",
+                      "never raw literals" in text and "polish preflight" in text,
+                      "contract + verify step present")
+    results.check("agent init: claude file is SKILL.md with frontmatter",
+                  claude_md.read_text(encoding="utf-8").startswith("---\nname: polish"),
+                  "frontmatter present")
+    results.check("agent init: cursor file is .mdc with frontmatter + globs",
+                  cursor_mdc.read_text(encoding="utf-8").startswith("---\n") and "globs:" in cursor_mdc.read_text(encoding="utf-8"),
+                  "frontmatter + globs present")
+    results.check("agent init: windsurf file uses a managed section",
+                  "<!-- polish:start -->" in windsurf_rules.read_text(encoding="utf-8"),
+                  "markers present")
+
+    dir_agent2 = work / "agent-init"
+    dir_agent2.mkdir()
+    p_agent2 = run(cli + ["init", str(dir_agent2), "--agent=claude", "--summary"], cwd=work)
+    results.check("init: --agent=claude also writes the Claude rule file",
+                  p_agent2.returncode == 0
+                  and (dir_agent2 / ".claude" / "skills" / "polish" / "SKILL.md").exists(),
+                  "SKILL.md written by init")
+
     # --- README first screens: promise + 30-second path ----------------
     for readme_name, label in [("README.md", "README.md"), ("README.zh-CN.md", "README.zh-CN.md")]:
         text = (pkg / readme_name).read_text(encoding="utf-8")
@@ -111,9 +197,9 @@ def verify(pkg, results, repo_root):
         results.check(f"{label}: first screen carries the one-line promise",
                       PROMISE in head if readme_name == "README.md" else "AI 生成的页面变成可维护的" in head,
                       head.strip().splitlines()[4][:80] if len(head.strip().splitlines()) > 4 else "")
-        results.check(f"{label}: first screen carries the 30-second path (demo)",
-                      "demo" in head and ("30" in head),
-                      "demo + 30-second section present")
+        results.check(f"{label}: first screen carries the 30-second path (init/demo)",
+                      "init" in head and ("30" in head),
+                      "init + 30-second section present")
 
     # --- npm description ----------------------------------------------
     pkg_json = json.loads((pkg / "package.json").read_text(encoding="utf-8"))
@@ -147,11 +233,11 @@ def verify(pkg, results, repo_root):
 
     # --- version / CHANGELOG sync --------------------------------------
     version = pkg_json.get("version")
-    results.check("package version is 1.11.1 (P0 target)", version == "1.11.1", f"version={version}")
+    results.check("package version is 1.12.0 (P1 target)", version == "1.12.0", f"version={version}")
     changelog = (repo_root / "CHANGELOG.md").read_text(encoding="utf-8") \
         if (repo_root / "CHANGELOG.md").exists() else ""
-    results.check("CHANGELOG has a [1.11.1] entry", "## [1.11.1]" in changelog,
-                  "entry present" if "## [1.11.1]" in changelog else "entry missing")
+    results.check("CHANGELOG has a [1.12.0] entry", "## [1.12.0]" in changelog,
+                  "entry present" if "## [1.12.0]" in changelog else "entry missing")
 
     print(f"\nworkdir: {work}")
     return work

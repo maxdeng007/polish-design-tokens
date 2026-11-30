@@ -34,6 +34,11 @@ Usage:
   polish confirm <decisions.json> [--target=dir] [--summary]  Apply designer-confirmed judgmental decisions
   polish seed  <target> [--output=dir] [--force] [--summary]   Generate a draft tokens.css + tokens.seed.json from literal clusters
   polish demo  [--target=dir]                               Generate a reproducible sample AI-generated project (temp dir by default) and print the next commands
+  polish init  [target] [--mode=auto|generate|migrate|greenfield] [--starter=brand]
+                [--agent=claude|cursor|windsurf|none] [--force] [--summary]
+                                           One-command onboarding: detect the mode, write the token contract (+ draft tokens for migrate)
+  polish agent init [--claude] [--cursor] [--windsurf] [--target=dir] [--force] [--summary]
+                                           Write agent rule files for Claude Code / Cursor / Windsurf
   polish vocab <target|--starter=brand> [--summary]     Read root tokens (or a brand starter) as a vocab
   polish instructions [<target>]                          Print the token contract instructions text
   polish preflight <file> [--vocab=dir] [--summary]      Read-only check of a file against a vocab (exit 1 if drift)
@@ -44,7 +49,9 @@ Usage:
 Flags:
   --summary     Print human-readable summary instead of JSON
   --install     Install missing optional dependencies (doctor only)
-  --force       Overwrite existing files (seed only)
+  --force       Overwrite existing files (seed, init, agent init)
+  --mode=...    init mode: auto|generate|migrate|greenfield
+  --agent=...   init's agent rule target: none|claude|cursor|windsurf
   --vocab=dir   Vocab directory/.css for polish preflight
 
 Exit codes:
@@ -93,6 +100,11 @@ async function main() {
   let forceFlag = false;
   let vocabFlag = null;
   let starterRequested = null;
+  let modeFlag = null;
+  let agentFlag = null;
+  let claudeFlag = false;
+  let cursorFlag = false;
+  let windsurfFlag = false;
   const positional = [];
   for (let i = 1; i < args.length; i++) {
     if (args[i].startsWith('--ignore=')) {
@@ -116,6 +128,16 @@ async function main() {
       i++;
     } else if (args[i].startsWith('--starter=')) {
       starterRequested = args[i].slice('--starter='.length);
+    } else if (args[i].startsWith('--mode=')) {
+      modeFlag = args[i].slice('--mode='.length);
+    } else if (args[i].startsWith('--agent=')) {
+      agentFlag = args[i].slice('--agent='.length);
+    } else if (args[i] === '--claude') {
+      claudeFlag = true;
+    } else if (args[i] === '--cursor') {
+      cursorFlag = true;
+    } else if (args[i] === '--windsurf') {
+      windsurfFlag = true;
     } else {
       positional.push(args[i]);
     }
@@ -318,6 +340,64 @@ async function main() {
     }
     const { formatDemo } = await import('../src/format.js');
     console.log(formatDemo(result));
+    process.exit(0);
+  }
+
+  if (cmd === 'init') {
+    const target = resolve(positional[0] || '.');
+    let result;
+    try {
+      const { init } = await import('../src/init.js');
+      result = await init(target, {
+        mode: modeFlag,
+        starter: starterRequested,
+        agent: agentFlag,
+        force: forceFlag
+      });
+    } catch (e) {
+      console.error(`Error: ${e.message}`);
+      process.exit(1);
+    }
+    if (summaryFlag) {
+      const { formatInit } = await import('../src/format.js');
+      console.log(formatInit(result));
+    } else {
+      console.log(JSON.stringify(result, null, 2));
+    }
+    process.exit(0);
+  }
+
+  if (cmd === 'agent') {
+    if (positional[0] !== 'init') {
+      console.error(`Error: unknown agent command "${positional[0] || ''}"\n`);
+      console.log('Usage: polish agent init [--claude] [--cursor] [--windsurf] [--target=dir] [--force]');
+      process.exit(2);
+    }
+    const platforms = [
+      claudeFlag ? 'claude' : null,
+      cursorFlag ? 'cursor' : null,
+      windsurfFlag ? 'windsurf' : null
+    ].filter(Boolean);
+    if (platforms.length === 0) {
+      console.error('Error: no agent platform selected\n');
+      console.log('Usage: polish agent init [--claude] [--cursor] [--windsurf] [--target=dir] [--force]');
+      process.exit(2);
+    }
+    const target = resolve(targetFlag || positional[1] || '.');
+    let result;
+    try {
+      const { agentInit } = await import('../src/agent-rule.js');
+      result = await agentInit(target, { platforms, force: forceFlag });
+    } catch (e) {
+      console.error(`Error: ${e.message}`);
+      process.exit(1);
+    }
+    if (summaryFlag) {
+      const { formatAgentInit } = await import('../src/format.js');
+      console.log(formatAgentInit(result));
+    } else {
+      console.log(JSON.stringify(result, null, 2));
+    }
     process.exit(0);
   }
 
