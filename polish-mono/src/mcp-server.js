@@ -18,6 +18,9 @@ import { polish_rollback } from './handlers/polish-rollback.js';
 import { polish_doctor } from './handlers/polish-doctor.js';
 import { polish_style_lookup } from './handlers/polish-style-lookup.js';
 import { polish_seed } from './handlers/polish-seed.js';
+import { polish_vocab } from './handlers/polish-vocab.js';
+import { polish_preflight } from './handlers/polish-preflight.js';
+import { instructions } from './instructions.js';
 import { measure } from './measure.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -35,6 +38,8 @@ tools['polish_rollback'] = async (args) => { return await polish_rollback(args, 
 tools['polish_doctor'] = async (args) => { return await polish_doctor(args, {}); };
 tools['polish_style_lookup'] = async (args) => { return await polish_style_lookup(args, {}); };
 tools['polish_seed'] = async (args) => { return await polish_seed(args, {}); };
+tools['polish_vocab'] = async (args) => { return await polish_vocab(args, {}); };
+tools['polish_preflight'] = async (args) => { return await polish_preflight(args, {}); };
 tools['polish_measure'] = async (args) => {
   const docs = args.documents || [];
   return measure(docs);
@@ -400,8 +405,77 @@ const toolDefinitions = [
       },
       required: ['tokensCss', 'seedFile', 'outputFiles', 'tokenCount', 'clusterCount']
     }
+  },
+  {
+    name: 'polish_vocab',
+    description: 'Read-only structured vocabulary from a project root tokens: tokens grouped by kind (color/space/radius/font-size) plus gaps (categories with no token). Pass starter for a cold-start vocab from a bundled brand.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        target: { type: 'string', description: 'Directory or .css file to read root tokens from' },
+        starter: { type: 'string', description: 'Bundled brand name for a starter vocab (e.g. "vercel")' }
+      }
+    },
+    outputSchema: {
+      type: 'object',
+      properties: {
+        target: { type: ['string', 'null'] },
+        starter: { type: ['object', 'null'] },
+        tokens: { type: 'array' },
+        byKind: { type: 'object' },
+        other: { type: 'array' },
+        gaps: { type: 'array', items: { type: 'string' } },
+        summary: { type: 'object' }
+      },
+      required: ['tokens', 'byKind', 'gaps', 'summary']
+    }
+  },
+  {
+    name: 'polish_preflight',
+    description: 'Read-only generation-time check of code TEXT: detects hardcoded literals, matches them against a vocab, suggests token names for unmatched ones, and separately categorizes candidate-marker lines. Never writes files.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        code: { type: 'string', description: 'Code text to check' },
+        lang: { type: 'string', description: 'Language: css, scss, less, html, js, jsx, ts, tsx, mjs, cjs, vue, svelte' },
+        vocab: { type: 'string', description: 'Optional directory or .css file providing root tokens for matching' }
+      },
+      required: ['code', 'lang']
+    },
+    outputSchema: {
+      type: 'object',
+      properties: {
+        target: { type: ['string', 'null'] },
+        lang: { type: 'string' },
+        vocab: { type: 'object' },
+        literals: { type: 'array' },
+        candidates: { type: 'array' },
+        clean: { type: 'boolean' },
+        summary: { type: 'object' }
+      },
+      required: ['lang', 'vocab', 'literals', 'candidates', 'clean', 'summary']
+    }
   }
 ];
+
+const promptDefinitions = [
+  {
+    name: 'polish_token_contract',
+    description: 'The design token contract: use var(--name) never raw literals; the candidate escape-hatch marker syntax; verify with polish preflight/check.',
+    arguments: [
+      { name: 'target', description: 'Optional directory or .css file to embed the project root tokens', required: false }
+    ]
+  }
+];
+
+function buildPromptMessages(name, args) {
+  const target = args && args.target;
+  const text = instructions(target ? { target } : {});
+  return {
+    description: promptDefinitions[0].description,
+    messages: [{ role: 'user', content: { type: 'text', text } }]
+  };
+}
 
 function sendResult(id, result) {
   const msg = { jsonrpc: '2.0', id, result };
@@ -420,7 +494,7 @@ async function handleMessage(msg) {
     const requested = params && params.protocolVersion;
     sendResult(id, {
       protocolVersion: requested || '2024-11-05',
-      capabilities: { tools: {} },
+      capabilities: { tools: {}, prompts: {} },
       serverInfo: { name: 'polish', version: VERSION }
     });
     return;
@@ -450,6 +524,21 @@ async function handleMessage(msg) {
     } catch (err) {
       sendError(id, -32603, err.message || String(err));
     }
+    return;
+  }
+
+  if (method === 'prompts/list') {
+    sendResult(id, { prompts: promptDefinitions });
+    return;
+  }
+
+  if (method === 'prompts/get') {
+    const name = params && params.name;
+    if (!name || !promptDefinitions.some(p => p.name === name)) {
+      sendError(id, -32601, `Unknown prompt: ${name}`);
+      return;
+    }
+    sendResult(id, buildPromptMessages(name, params.arguments));
     return;
   }
 

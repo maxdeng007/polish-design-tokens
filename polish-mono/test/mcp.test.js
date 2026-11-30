@@ -330,7 +330,7 @@ test('MCP tools/list advertises an outputSchema for every tool', () => {
     { jsonrpc: '2.0', id: 2, method: 'tools/list' }
   ]);
   const tools = responses.get(2).result.tools;
-  assert.equal(tools.length, 10, `expected 10 tools, got ${tools.length}`);
+  assert.equal(tools.length, 12, `expected 12 tools, got ${tools.length}`);
   for (const t of tools) {
     assert.ok(t.outputSchema, `${t.name} should carry an outputSchema`);
     assert.equal(t.outputSchema.type, 'object', `${t.name} outputSchema should be an object`);
@@ -433,3 +433,110 @@ test('MCP polish_seed refuses existing files without force', () => {
   cleanup();
 });
 
+
+test('MCP tools/list has 12 tools including the generation-side tools', () => {
+  const responses = rpc([
+    { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} },
+    { jsonrpc: '2.0', id: 2, method: 'tools/list' }
+  ]);
+  const tools = responses.get(2).result.tools;
+  assert.equal(tools.length, 12, `expected 12 tools, got ${tools.length}`);
+  const names = tools.map(t => t.name);
+  assert.ok(names.includes('polish_vocab'), 'polish_vocab should exist');
+  assert.ok(names.includes('polish_preflight'), 'polish_preflight should exist');
+  assert.ok(!names.includes('polish_instructions'), 'instructions is CLI-only + prompt');
+  for (const t of tools) {
+    if (!t.outputSchema) { assert.fail('Tool ' + t.name + ' missing outputSchema'); }
+  }
+});
+
+test('MCP initialize advertises the prompts capability', () => {
+  const responses = rpc([{ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }]);
+  const caps = responses.get(1).result.capabilities;
+  assert.ok(caps.tools, 'should advertise tools capability');
+  assert.ok(caps.prompts, 'should advertise prompts capability');
+});
+
+test('MCP prompts/list returns polish_token_contract', () => {
+  const responses = rpc([{ jsonrpc: '2.0', id: 1, method: 'prompts/list', params: {} }]);
+  const prompts = responses.get(1).result.prompts;
+  assert.equal(prompts.length, 1);
+  assert.equal(prompts[0].name, 'polish_token_contract');
+  assert.equal(prompts[0].arguments[0].name, 'target');
+  assert.equal(prompts[0].arguments[0].required, false);
+});
+
+test('MCP prompts/get returns the contract text', () => {
+  const responses = rpc([
+    { jsonrpc: '2.0', id: 1, method: 'prompts/get', params: { name: 'polish_token_contract', arguments: {} } }
+  ]);
+  const result = responses.get(1).result;
+  assert.equal(result.messages.length, 1);
+  assert.equal(result.messages[0].role, 'user');
+  assert.match(result.messages[0].content.text, /Design token contract/);
+  assert.match(result.messages[0].content.text, /\/\* polish: candidate \*\//);
+});
+
+test('MCP prompts/get with target embeds the allowed tokens', () => {
+  const dir = makeProject(':root {\n  --color-bg: #0a0a0a;\n}\n');
+  const responses = rpc([
+    { jsonrpc: '2.0', id: 1, method: 'prompts/get', params: { name: 'polish_token_contract', arguments: { target: dir } } }
+  ]);
+  const text = responses.get(1).result.messages[0].content.text;
+  assert.match(text, /--color-bg/);
+  cleanup();
+});
+
+test('MCP unknown prompt returns -32601', () => {
+  const responses = rpc([
+    { jsonrpc: '2.0', id: 1, method: 'prompts/get', params: { name: 'nope', arguments: {} } }
+  ]);
+  assert.equal(responses.get(1).error.code, -32601);
+});
+
+test('MCP polish_vocab returns structured vocab', () => {
+  const dir = makeProject(':root {\n  --color-bg: #0a0a0a;\n  --space-1: 8px;\n}\n');
+  const responses = rpc([
+    { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'polish_vocab', arguments: { target: dir } } }
+  ]);
+  const call = responses.get(1);
+  assert.ok(call.result && !call.error, `vocab should succeed: ${JSON.stringify(call)}`);
+  const report = JSON.parse(call.result.content[0].text);
+  assert.equal(report.summary.tokenCount, 2);
+  assert.deepEqual(report.gaps, ['radius', 'font-size']);
+  assert.deepEqual(report.vocab || report.starter || null, null);
+  cleanup();
+});
+
+test('MCP polish_vocab rejects missing target and unknown starter', () => {
+  const responses = rpc([
+    { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'polish_vocab', arguments: {} } },
+    { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'polish_vocab', arguments: { starter: 'nope' } } }
+  ]);
+  assert.equal(responses.get(1).result.isError, true);
+  assert.equal(responses.get(2).result.isError, true);
+});
+
+test('MCP polish_preflight checks code text end-to-end', () => {
+  const dir = makeProject(':root {\n  --color-bg: #fff;\n}\n');
+  const responses = rpc([
+    { jsonrpc: '2.0', id: 1, method: 'tools/call', params: {
+      name: 'polish_preflight',
+      arguments: { code: 'a { color: #fff; b { color: #000; } }', lang: 'css', vocab: dir }
+    } }
+  ]);
+  const call = responses.get(1);
+  assert.ok(call.result && !call.error, `preflight should succeed: ${JSON.stringify(call)}`);
+  const report = JSON.parse(call.result.content[0].text);
+  assert.equal(report.summary.matchedCount, 1);
+  assert.equal(report.summary.unmatchedCount, 1);
+  assert.equal(report.clean, false);
+  cleanup();
+});
+
+test('MCP polish_preflight rejects missing required args', () => {
+  const responses = rpc([
+    { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'polish_preflight', arguments: { code: 'a{}' } } }
+  ]);
+  assert.equal(responses.get(1).result.isError, true);
+});
