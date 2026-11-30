@@ -22,7 +22,10 @@
     "./report": "./src/report.js",
     "./seed": "./src/seed.js",
     "./mcp": "./src/mcp-server.js",
-    "./rollback": "./src/rollback.js"
+    "./rollback": "./src/rollback.js",
+    "./vocab": "./src/vocab.js",
+    "./instructions": "./src/instructions.js",
+    "./preflight": "./src/preflight.js"
   },
   "files": [
     "bin",

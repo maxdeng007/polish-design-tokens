@@ -130,4 +130,80 @@ declare function runPipeline(
   observation?: RuntimeObservation | null,
 ): PipelineResult;
 
-export { extract, audit, runPipeline, seed };
+// Generation-side integration (v1.11.0): vocab / instructions / preflight.
+
+/** A single root token in a vocabulary. */
+export interface VocabToken {
+  name: string;
+  kind: string;
+  value: string;
+}
+
+/** Vocab report from vocab() / starterVocab(). */
+export interface Vocab {
+  target: string | null;
+  starter: { brand: string; source: string } | null;
+  tokens: VocabToken[];
+  byKind: Record<string, VocabToken[]>;
+  other: VocabToken[];
+  gaps: string[];
+  summary: {
+    tokenCount: number;
+    kindCounts: Record<string, number>;
+    gapCount: number;
+  };
+}
+
+/** Read root tokens from a directory or .css file as a structured vocab. */
+declare function vocab(target: string): Vocab;
+
+/** Build a starter vocab from a bundled brand reference set. */
+declare function starterVocab(brand: string): Vocab;
+
+/** Generate the design token contract text. */
+declare function instructions(opts?: { target?: string }): string;
+
+/** A literal detected by preflight, matched or unmatched. */
+export interface PreflightLiteral {
+  value: string;
+  normalized: string;
+  kind: string;
+  property: string;
+  line: number;
+  status: 'matched' | 'unmatched';
+  token?: string;
+  suggestion?: string;
+}
+
+/** A literal exempted by a same-line candidate marker. */
+export interface PreflightCandidate {
+  line: number;
+  marker: string;
+  value: string;
+  kind: string;
+}
+
+/** Result of preflight(). */
+export interface PreflightResult {
+  target: string | null;
+  lang: string;
+  vocab: { tokenCount: number; source: string | null };
+  literals: PreflightLiteral[];
+  candidates: PreflightCandidate[];
+  clean: boolean;
+  summary: {
+    literalCount: number;
+    matchedCount: number;
+    unmatchedCount: number;
+    candidateCount: number;
+  };
+}
+
+/** Run a read-only generation-time literal check on code text. */
+declare function preflight(opts: {
+  code: string;
+  lang: string;
+  vocab?: string | null;
+}): PreflightResult;
+
+export { extract, audit, runPipeline, seed, vocab, starterVocab, instructions, preflight };

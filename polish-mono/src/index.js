@@ -15,8 +15,11 @@ import { rollback } from './rollback.js';
 import { runWizard } from './wizard.js';
 import { generateReport } from './report.js';
 import { seed } from './seed.js';
+import { vocab, starterVocab } from './vocab.js';
+import { instructions } from './instructions.js';
+import { preflight } from './preflight.js';
 
-export { plan, PRIORITY_ORDER, MECHANICAL_IDS, JUDGMENTAL_IDS, generateDiffs, confirm, apply, rollback, measure, runWizard, generateReport, seed };
+export { plan, PRIORITY_ORDER, MECHANICAL_IDS, JUDGMENTAL_IDS, generateDiffs, confirm, apply, rollback, measure, runWizard, generateReport, seed, vocab, starterVocab, instructions, preflight };
 
 /**
  * Extract tokens from a directory.
