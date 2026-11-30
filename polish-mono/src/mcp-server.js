@@ -48,7 +48,7 @@ tools['polish_measure'] = async (args) => {
 const toolDefinitions = [
   {
     name: 'polish_extract',
-    description: 'Extract design tokens from a directory. Returns token graph with declarations, conflicts, dangling refs, and orphans.',
+    description: 'Extract design tokens from a directory so AI-generated pages stay maintainable. Returns the token graph with declarations, conflicts, dangling refs, and orphans.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -81,7 +81,7 @@ const toolDefinitions = [
   },
   {
     name: 'polish_audit',
-    description: 'Full critique: scan a directory and cross-reference tokens. Returns { findings, summary, graphSummary, observation }. Pass observation data to enable runtime-drift and hardcoded detection.',
+    description: 'Critique a directory for token problems and hardcoded literals — the audit that keeps AI-generated pages maintainable. Returns { findings, summary, graphSummary, observation }. Pass observation data to enable runtime-drift and hardcoded detection.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -129,7 +129,7 @@ const toolDefinitions = [
   },
   {
     name: 'polish_measure',
-    description: 'Normalize runtime observation data (from browser DevTools or similar) into the format polish_audit expects. Call this before polish_audit with observation data to enable runtime-drift and hardcoded detection.',
+    description: 'Normalize runtime observation data (from browser DevTools or similar) so polish_audit can detect drift and hardcoded values in AI-generated pages. Call before polish_audit with observation data.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -162,7 +162,7 @@ const toolDefinitions = [
   },
   {
     name: 'polish_plan',
-    description: 'Convert audit findings into an ordered, classified action list. Returns { plan, summary }. Mechanical items can be auto-fixed; judgmental items need agent judgement.',
+    description: 'Convert audit findings into an ordered, classified action list for maintainable AI-generated pages. Returns { plan, summary }. Mechanical items can be auto-fixed; judgmental items need agent judgement.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -207,7 +207,7 @@ const toolDefinitions = [
   },
   {
     name: 'polish_diff',
-    description: 'Generate mechanical patches (before/after) for a plan. Returns { patches, preview }. Only processes mechanical items; judgmental items are skipped.',
+    description: 'Generate mechanical patches (before/after) so AI-generated pages become maintainable. Returns { patches, preview }. Only processes mechanical items; judgmental items are skipped.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -242,7 +242,7 @@ const toolDefinitions = [
   },
   {
     name: 'polish_apply',
-    description: 'Execute mechanical patches on files with backup protection. Each file is backed up before modification. Target is required to enforce file-path boundaries. The run is strictly all-or-nothing: if any patch fails pre-validation, nothing is written and status is "aborted"; an execution-time failure rolls back every file written this run ("rolledBack").',
+    description: 'Execute mechanical patches so AI-generated pages become maintainable, with backup protection. Each file is backed up before modification. Target is required to enforce file-path boundaries. The run is strictly all-or-nothing: if any patch fails pre-validation, nothing is written and status is "aborted"; an execution-time failure rolls back every file written this run ("rolledBack").',
     inputSchema: {
       type: 'object',
       properties: {
@@ -303,7 +303,7 @@ const toolDefinitions = [
   },
   {
     name: 'polish_rollback',
-    description: 'Restore files from the backup manifest produced by polish_apply. Pass the backups array from an apply result. Only files within the target directory are restored.',
+    description: 'Restore files from the backup manifest produced by polish_apply — undo changes when keeping AI-generated pages maintainable. Pass the backups array from an apply result. Only files within the target directory are restored.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -334,7 +334,7 @@ const toolDefinitions = [
   },
   {
     name: 'polish_doctor',
-    description: 'Check that optional dependencies are installed. dembrandt and skills (taste, awesome-design-md, impeccable) are all optional — they enhance the experience but are not required for token auditing. Pass { install: true } to install missing ones automatically.',
+    description: 'Check that optional dependencies are installed for the polish AI-generated-page maintenance toolchain. dembrandt and skills (taste, awesome-design-md, impeccable) are optional — not required for token auditing. Pass { install: true } to install missing ones automatically.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -356,7 +356,7 @@ const toolDefinitions = [
   },
   {
     name: 'polish_style_lookup',
-    description: 'Look up a style target DESIGN.md from the awesome-design-md skill collection. Returns the brand design system content.',
+    description: 'Look up a style target DESIGN.md from the awesome-design-md skill collection so AI-generated pages follow a real design language and stay maintainable. Returns the brand design system content.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -382,7 +382,7 @@ const toolDefinitions = [
   },
   {
     name: 'polish_seed',
-    description: 'Generate a draft tokens.css and tokens.seed.json from repeated literal values (literal clusters) in a directory. Edit names in tokens.seed.json, then run polish confirm to replace literals with var() references. Refuses to overwrite existing tokens.css or tokens.seed.json unless force is true.',
+    description: 'Make AI-generated pages maintainable: generate a draft tokens.css and tokens.seed.json from repeated literal values (literal clusters) in a directory. Edit names in tokens.seed.json, then run polish confirm to replace literals with var() references. Refuses to overwrite existing tokens.css or tokens.seed.json unless force is true.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -408,7 +408,7 @@ const toolDefinitions = [
   },
   {
     name: 'polish_vocab',
-    description: 'Read-only structured vocabulary from a project root tokens: tokens grouped by kind (color/space/radius/font-size) plus gaps (categories with no token). Pass starter for a cold-start vocab from a bundled brand.',
+    description: 'Read-only structured vocabulary from a project root tokens so AI-generated pages stay maintainable: tokens grouped by kind (color/space/radius/font-size) plus gaps (categories with no token). Pass starter for a cold-start vocab from a bundled brand.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -432,7 +432,7 @@ const toolDefinitions = [
   },
   {
     name: 'polish_preflight',
-    description: 'Read-only generation-time check of code TEXT: detects hardcoded literals, matches them against a vocab, suggests token names for unmatched ones, and separately categorizes candidate-marker lines. Never writes files.',
+    description: 'Read-only generation-time check of code TEXT so hardcoded drift never lands in maintainable AI-generated pages: detects hardcoded literals, matches them against a vocab, suggests token names for unmatched ones, and separately categorizes candidate-marker lines. Never writes files.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -461,7 +461,7 @@ const toolDefinitions = [
 const promptDefinitions = [
   {
     name: 'polish_token_contract',
-    description: 'The design token contract: use var(--name) never raw literals; the candidate escape-hatch marker syntax; verify with polish preflight/check.',
+    description: 'The design token contract for maintainable AI-generated pages: use var(--name) never raw literals; the candidate escape-hatch marker syntax; verify with polish preflight/check.',
     arguments: [
       { name: 'target', description: 'Optional directory or .css file to embed the project root tokens', required: false }
     ]

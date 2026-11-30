@@ -1,5 +1,5 @@
 /**
- * polish — Design token superpower tool: extract · critique · apply
+ * polish — Make AI-generated pages maintainable: extract · critique · apply
  *
  * Public API type declarations. Import from 'polish-design-tokens' in your project.
  */
@@ -206,4 +206,20 @@ declare function preflight(opts: {
   vocab?: string | null;
 }): PreflightResult;
 
-export { extract, audit, runPipeline, seed, vocab, starterVocab, instructions, preflight };
+/** Result of createDemo(): the sample project and its literal-cluster count. */
+export interface DemoResult {
+  /** Resolved directory the sample project was written to. */
+  target: string;
+  /** Relative file paths written, in order. */
+  files: string[];
+  /** Number of repeated literal-value clusters detected in the sample. */
+  clusterCount: number;
+}
+
+/**
+ * Write the reproducible sample AI-generated project (the canonical
+ * acceptance-chain fixture) into a directory. Defaults to a fresh temp dir.
+ */
+declare function createDemo(opts?: { target?: string }): DemoResult;
+
+export { extract, audit, runPipeline, seed, vocab, starterVocab, instructions, preflight, createDemo };

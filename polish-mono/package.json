@@ -1,7 +1,7 @@
 {
   "name": "polish-design-tokens",
-  "version": "1.11.0",
-  "description": "Design token superpower tool: extract · critique · apply · publish via npm",
+  "version": "1.11.1",
+  "description": "Make AI-generated pages maintainable — scan for hardcoded values, audit design tokens, and apply fixes with backups",
   "type": "module",
   "bin": {
     "polish": "bin/polish.mjs"
@@ -44,7 +44,10 @@
     "design-tokens",
     "css-variables",
     "polish",
-    "mcp"
+    "mcp",
+    "vibe-coding",
+    "ai-generated",
+    "code-cleanup"
   ],
   "license": "MIT",
   "repository": {

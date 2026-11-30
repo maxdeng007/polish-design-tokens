@@ -1,5 +1,5 @@
 /**
- * polish — Design token superpower tool: extract · critique · apply
+ * polish — Make AI-generated pages maintainable: extract · critique · apply
  *
  * Public API. Import from '@design-tokens/polish' in your project.
  */
@@ -18,8 +18,9 @@ import { seed } from './seed.js';
 import { vocab, starterVocab } from './vocab.js';
 import { instructions } from './instructions.js';
 import { preflight } from './preflight.js';
+import { createDemo } from './demo.js';
 
-export { plan, PRIORITY_ORDER, MECHANICAL_IDS, JUDGMENTAL_IDS, generateDiffs, confirm, apply, rollback, measure, runWizard, generateReport, seed, vocab, starterVocab, instructions, preflight };
+export { plan, PRIORITY_ORDER, MECHANICAL_IDS, JUDGMENTAL_IDS, generateDiffs, confirm, apply, rollback, measure, runWizard, generateReport, seed, vocab, starterVocab, instructions, preflight, createDemo };
 
 /**
  * Extract tokens from a directory.

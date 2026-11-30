@@ -8,6 +8,31 @@ new capabilities bump the minor version, fixes and polish bump the patch version
 
 ## [Unreleased]
 
+## [1.11.1] - 2026-11-30
+
+### Added
+
+- **`polish demo`** — writes a reproducible sample AI-generated project
+  (inline styles, hardcoded CSS, JSX style objects) into a temp directory
+  (or `--target=dir`) and prints the exact next commands. The sample content
+  is the canonical acceptance-chain fixture: P1's `polish init` reuses it as
+  the fixed input for the `demo → init → confirm` chain.
+- **Node API `createDemo()`** — the same sample generator, exported from the
+  package root.
+
+### Changed
+
+- **README restructured** around the one-line promise ("Make AI-generated
+  pages maintainable") with a 30-second start path, the three symptoms of
+  AI-generated code, and the two user journeys. The command reference, MCP
+  integration, and API details are preserved but moved below the first
+  screens. Both English and Chinese READMEs updated.
+- **`npm description` and all 12 MCP tool descriptions reworded** around the
+  same promise, so the first touchpoint (the agent's tool list) carries it.
+  Description-only changes — no schema, parameter, or return-structure
+  changes; non-breaking.
+
+
 ## [1.11.0] - 2026-11-30
 
 ### Added

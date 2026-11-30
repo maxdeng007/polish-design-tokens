@@ -1,372 +1,99 @@
-![polish — 设计令牌超能力工具](banner.jpg)
+![polish — 让 AI 生成的页面变成可维护的](banner.jpg)
 
 [English](README.md) | [中文](README.zh-CN.md)
 
-# polish — 设计令牌超能力工具
+# polish — 让 AI 生成的页面变成可维护的
 
-**提取 · 审查 · 应用** — 一个零依赖工具包，闭环管理 CSS 自定义属性（设计令牌）。它扫描样式表中的令牌问题，对每条发现进行分类，自动应用机械性修复，同时将需要人工判断的问题标记出来交由人工决定。
+**AI 生成的页面一开始总是很乱：硬编码的颜色、重复的值、每次生成都重新发明一遍的命名。** polish 负责收拾——扫描项目中的令牌问题，明确指出哪些需要人做决定，并用备份安全地应用机械性修复。
 
-可作为 CLI、AI 编程代理的 MCP 服务器，或 Node.js 模块使用。
+可以作为 CLI、AI 编码 agent 的 MCP 服务器，或 Node.js 模块使用。零运行时依赖。
 
-**面向**已使用 CSS 自定义属性、需要在项目增长时保持其一致性的前端工程师和设计系统维护者。
+## 30 秒开始
 
-**仓库**：[https://github.com/maxdeng007/polish-design-tokens](https://github.com/maxdeng007/polish-design-tokens)
-
-![polish 流水线流程](https://github.com/maxdeng007/polish-design-tokens/blob/main/examples/walkthrough/pipeline-flow.jpg)
-
-## 问题
-
-设计令牌——如 `--color-primary` 这样的 CSS 自定义属性——强大但脆弱。随着项目增长，令牌会发生漂移：硬编码颜色悄然出现，不同名称下出现重复值，引用悬空，层叠覆盖悄然破坏一致性。手动检测这些问题很繁琐，修复则更甚。
-
-**polish** 将审计 → 修复流水线自动化：
-
-1. **提取** — 扫描 CSS/HTML 文件，构建声明图
-2. **审查** — 交叉比对声明与引用，发现问题
-3. **应用** — 为机械性修复生成并执行补丁，附带备份
-
-**范围说明：** polish 检测的 13 类发现中，仅 `duplicate-value` 会被自动修复。其余 12 类会被标记，交由人工或 AI 代理审查——polish 告诉你哪里有问题，但如何修复的决定权在你。
-
-## 为什么不用 Stylelint 或 ESLint？
-
-Stylelint 和 ESLint 能捕获语法错误和风格规则违规，但它们不理解令牌之间的关系。它们无法告诉你 `--background` 与 `--bg` 重复，也无法告诉你引用的令牌从未被声明。polish 构建声明图并交叉比对，精准定位这些结构性令牌问题——然后自动修复机械性问题，将其余标记供你判断。
-
-机械/判断分流是核心理念：有唯一安全答案的问题自动修复；需要决策的问题会被暴露出来，绝不静默打补丁。
-
-## 安装
-
-**从 npm 安装**（推荐）：
+不需要自己的项目——`polish demo` 会把一个真实的 AI 生成样例写入临时目录，并打印接下来要敲的每条命令：
 
 ```bash
-npm install -g polish-design-tokens
+npx polish-design-tokens demo
 ```
 
-或作为项目依赖：
+```
+polish demo — sample AI-generated project
+  Written to: /tmp/polish-demo-aAosLn
+  index.html · styles.css · components/Card.jsx
+  8 repeated literal value(s) — ready to tokenize
 
-```bash
-npm install polish-design-tokens --save-dev
+Next:
+  polish seed /tmp/polish-demo-aAosLn              # draft tokens.css + tokens.seed.json
+  #   review/edit the names in tokens.seed.json
+  polish confirm tokens.seed.json --target=/tmp/polish-demo-aAosLn
+  polish check /tmp/polish-demo-aAosLn --summary   # re-audit: expect zero literal clusters
 ```
 
-**从 GitHub 安装**（如果你想要最新源码）：
+照这三条命令跑完，你就看完了整个闭环：发现重复字面量 → 确认令牌命名 → 复检清零。然后把同样的命令指向你自己的项目即可。
 
-```bash
-git clone https://github.com/maxdeng007/polish-design-tokens.git
-cd polish-design-tokens/polish-mono
-npm install -g .
-```
+## 它解决什么
 
-需要 Node.js ≥ 18。
+AI 生成的代码"能跑"，但"不耐老"。几乎每个生成项目里都有这三个症状：
 
-## 通过 AI 安装（无需编程）
-
-**适合非技术用户。** 如果你对上面的命令行不太熟悉，可以直接跳过。复制下方提示词，粘贴到任意 AI 聊天工具（ChatGPT、Claude 等）中，AI 就会帮你安装 polish 并审计你的项目——无需编程。
-
-```text
-请帮我用 "polish" 工具审计我项目中的设计令牌。
-
-1. 运行以下命令全局安装 polish 工具：
-   npm install -g polish-design-tokens
-
-2. 对我以下项目目录运行审计：
-   [在此处粘贴你的项目路径]
-
-3. 用设计师能听懂的通俗语言汇报你的发现：
-   - 存在哪些令牌问题（硬编码颜色、重复值、
-     悬空引用、冲突等）
-   - 哪些问题可以自动修复，哪些需要我来决定
-   - 给出清晰的总结——不要原始 JSON
-
-不要应用任何修复或修改任何文件。只安装、审计并汇报。
-```
-
-**下一步：** 审计完成后，polish 会持续保留在你的系统上——无需重新安装。如果你想应用机械性修复（重复值），只需给 AI 发送一条后续提示，例如：*"现在对我的项目应用机械性修复，带备份。"* AI 会重新运行审计、生成补丁，并自动带备份应用。
-
-## 可选技能
-
-polish 零依赖，开箱即用。以下四个可选技能与工具可增强体验——均非令牌审计所必需。运行 `polish doctor` 检查已安装项，缺失的技能会附带可直接执行的安装命令。对 doctor 使用 `--install` 可自动安装缺失项。
-
-| 技能 / 工具 | 功能 | 如何与 polish 配合 |
+| 症状 | 表现 | polish 的处理 |
 |---|---|---|
-| `awesome-design-md` | 54 个现成 DESIGN.md 文件，涵盖 Vercel、Stripe、Linear、Notion 等品牌 | 驱动 `polish_style_lookup`——按品牌查询设计令牌（配色、字体、间距），获取特定视觉风格 |
-| `dembrandt` | 设计令牌分析与分类工具 | 互补的令牌工具——polish 审计你的项目，dembrandt 协助分类和规范化令牌数据 |
-| `taste` | 前端艺术指导与设计品味 | 当 polish 标记判断性问题（硬编码颜色、命名冲突、层叠覆盖等）时，辅助做出设计决策 |
-| `impeccable` | 生产级前端界面生成 | 生成使用你令牌的高质量 UI，与 polish 的审计→修复流水线协同工作 |
+| **重复值** | `#fff` 出现 14 次、`8px` 出现 9 次——每一处都是未来的分歧点 | 以令牌候选（`literal-cluster`）的形式浮出水面 |
+| **硬编码字面量** | 原始颜色和尺寸散落在 CSS、HTML 内联样式和 JSX style 对象里 | 检测出来，并对照你的令牌词表匹配 |
+| **命名分裂** | `--color-*`、`--bg-*`、`--text-*` 多套命名并存；有令牌没引用、有引用没令牌 | 报告 `namespace`、`orphan`、`dangling`，按优先级排序 |
 
-四者均为可选。polish 无需任何一项即可完成完整的令牌审计——按需安装匹配你工作流的技能即可。
+## 两条旅程
 
-## 快速开始
-
-**适合 CLI 用户。** 标准的四步流水线：
+**A. 生成前（止住新债）** —— 新项目在 AI 写页面之前先立好规矩：
 
 ```bash
-# 1. 审计项目中的令牌问题
-polish audit ./my-project --ignore=node_modules,dist > findings.json
-
-# 2. 将发现转换为排序后的计划
-polish plan findings.json > plan.json
-
-# 3. 生成机械性补丁
-polish diff plan.json > patches.json
-
-# 4. 应用补丁（自动创建 .backup 文件）
-polish apply patches.json --target=./my-project
+polish vocab . --summary            # 现有令牌清单（或用品牌起步：--starter=linear）
+polish instructions . > AGENTS.md   # 契约文本：不写裸字面量，一律 var(--name)
+polish preflight page.jsx --vocab=. # 页面落地前先检查单个生成文件
 ```
 
-**或者直接运行 `polish`（不带参数）** 即可启动交互式向导——它会逐步引导你完成全部五个步骤，每步都有确认提示，无需记忆 JSON 文件或命令参数。详见下方 [交互式向导](#交互式向导)。
-
-**一键命令。** 无需串联 JSON 文件，快速、可重复使用：
+**B. 存量清理（还旧债）** —— 已有的 AI 生成项目：
 
 ```bash
-# 只读健康检查——发现错误时退出码为 1，适合 CI
-polish check ./my-project
-
-# 一键修复——扫描、应用机械性补丁并备份，其余问题标记供你审查
-polish fix ./my-project
-
-# 预览修复但不修改文件
-polish fix ./my-project --dry-run
-
-# 生成交互式 HTML 报告——浏览器打开即可，勾选决策
-polish report ./my-project
+polish demo                         # 或直接对项目跑 seed
+polish seed <target>                # 从重复字面量生成 tokens.css + tokens.seed.json 草稿
+#   在 tokens.seed.json 里审查并修改命名（唯一需要人做的决定）
+polish confirm tokens.seed.json --target=<target>
+polish check <target> --summary     # 复检：期望零 literal-cluster
 ```
 
-`polish check` 绝不修改文件——可安全用于 CI、pre-commit 钩子，或任何需要快速令牌健康快照的场景。`polish fix` 将完整的审计 → 计划 → 补丁 → 应用流水线合并为一条命令，仅应用机械性修复，并标记判断性问题供你审查。`polish report` 生成一个自包含的 HTML 文件，可直接分享给设计师——按严重程度着色展示发现，并为简单决策（删除孤儿令牌、别名重复值）提供复选框；勾选后下载 `decisions.json`，即可交给 `polish confirm` 执行。
+两条旅程共用同一批核心命令——开始用不需要知道 vocab/seed/confirm 这些内部词。
 
-## AI 代理部署
-
-**适合 AI 编程代理。** 最常见的工作流：将 GitHub 仓库地址交给你的 AI 编程代理（Qoder、Claude 等），让它设置并运行 polish。代理会：
-
-1. 克隆仓库或从 npm 安装
-2. 注册 MCP 服务器（见下文）
-3. 使用 `polish_audit` 扫描目标项目
-4. 使用 `polish_plan` → `polish_diff` → `polish_apply` 修复机械性问题
-
-所有 `polish apply` 操作在修改任何文件前都会创建 `.backup` 备份文件。失败的补丁会被记录且不会中断批量操作——请检查 apply 报告以查看失败项。
-
-## 流水线
-
-polish 分为三个阶段。每个阶段读取上一阶段的输出，因此你可以运行完整链路，也可以在任何节点停止。
-
-```
-findings.json → [polish plan] → plan.json → [polish diff] → patches.json → [polish apply] → 文件
-```
-
-### 1. 计划 — 分类与排序
-
-接收发现（来自 `polish_audit`），生成有序的操作队列。每条发现被分类为：
-
-- **机械性（Mechanical）** — 可安全自动修复。无需人工决策。
-- **判断性（Judgmental）** — 需要人工判断。提交人工审查。
-
-发现按优先级排序：
-
-| 优先级 | 类型 | 描述 | 分类 |
-|----------|------|-------------|----------------|
-| 1 | `conflict` | 根作用域内同一令牌名有不同值 | 判断性 |
-| 2 | `dangling` | 令牌被引用但从未声明 | 判断性 |
-| 3 | `runtime-drift` | 运行时跨页面令牌值不一致 | 判断性 |
-| 4 | `orphan` | 已声明但从未被引用 | 判断性 |
-| 5 | `duplicate-value` | 多个令牌名共享同一值 | 机械性 |
-| 6 | `namespace` | 多种命名族共存 | 判断性 |
-| 7 | `hardcoded` | 直接使用原始颜色/间距值而非令牌引用 | 判断性 |
-| 8 | `cascade-override` | CSS 层叠产生非预期的变异 | 判断性 |
-| 9 | `state-variation` | 令牌值在不同组件状态间变化 | 判断性 |
-| 10 | `theme-variation` | 令牌值在不同主题间变化 | 判断性 |
-| 11 | `dynamic-variable` | 具有动态（非静态）值的令牌 | 判断性 |
-| 12 | `tailwind-utility-var` | Tailwind v4 单工具变量 | 判断性 |
-| 13 | `literal-cluster` | 同一个字面值在项目中被反复使用——一个令牌候选。 | 判断性 |
-
-只有**机械性**发现（`duplicate-value`）会在下一阶段生成补丁。
-
-### 2. 差异 — 生成补丁
-
-读取计划，仅为机械性条目生成具体补丁。每个补丁指定：
-
-- **type**：`replace`（前 → 后）、`add`（插入新声明）、`rename` 或 `rewrite`
-- **file** / **line**：精确位置
-- **before** / **after**：精确的文本变更
-- **reason**：人类可读的解释
-
-`duplicate-value` 的补丁针对**次要**令牌的位置，将其别名到主要令牌——绝不针对主要令牌本身（防止自引用别名）。
-
-### 3. 应用 — 带备份执行
-
-应用补丁到文件，带自动备份保护。每个文件在修改前都会备份。结果报告已应用的内容和任何失败。
-
-## 输入
-
-polish 只读取**本地文件**——不联网抓取 URL 或在线资源。
-
-`target` 参数接受**目录路径**（推荐）或**单个文件路径**。传入目录时，polish 递归扫描其中所有支持的文件，自动跳过常见构建与依赖目录（`node_modules`、`dist`、`.git` 等）和二进制文件。
-
-CLI、MCP 和 Node.js API 三种入口使用相同的 `target` 参数。
-
-## CLI 用法
+## 所有命令
 
 ```bash
-polish                                  # 启动交互式向导
+polish                                 # 启动交互式向导
+polish demo  [--target=dir]            # 生成可复现的 AI 生成样例项目，打印后续命令
 polish wizard [--target=dir] [--ignore=a,b]  # 带确认提示的引导式流水线
 polish audit  <target> [--ignore=a,b] [--summary]  # 扫描并输出发现
-polish check  <target> [--ignore=a,b]              # 健康检查：只读摘要，退出码表示是否有错误
-polish fix    <target> [--ignore=a,b] [--dry-run]  # 一键修复：自动应用机械性补丁并备份
+polish check  <target> [--ignore=a,b]              # 健康检查：只读摘要，退出码 = 错误数
+polish fix    <target> [--ignore=a,b] [--dry-run]  # 一键修复：应用机械性补丁并备份
 polish report <target> [--ignore=a,b] [--output=f] # 生成交互式 HTML 报告
-polish plan  <findings.json> [--summary]   # 将发现转换为有序操作列表
-polish diff  <plan.json> [--summary]       # 从计划生成机械性补丁
-polish apply <patches.json> [--summary]    # 应用补丁（创建 .backup 文件）
-polish rollback <backups.json> [--target=dir] [--summary]  # 从 apply 运行的备份清单恢复文件
+polish plan   <findings.json> [--summary]   # 把发现转换为有序操作清单
+polish diff   <plan.json> [--summary]       # 从计划生成机械性补丁
+polish apply  <patches.json> [--summary]    # 应用补丁（自动创建 .backup 文件）
+polish rollback <backups.json> [--target=dir] [--summary]  # 从 apply 备份清单恢复文件
 polish confirm <decisions.json> [--target=dir] [--summary]  # 应用设计师确认的判断性决策
-polish seed  <target> [--output=dir] [--force] [--summary]   # 从字面簇生成草稿 tokens.css + tokens.seed.json
-polish vocab <target> [--starter=brand] [--summary]   # 读取根令牌（或品牌起始集）作为结构化词汇表（只读）
-polish instructions [<target>]                        # 打印令牌合约文本，便于粘贴进 AI 工具（只读）
-polish preflight <file> [--vocab=dir] [--summary]     # 检查文件硬编码字面量是否偏离词汇表；有偏离则退出 1（只读）
+polish seed  <target> [--output=dir] [--force] [--summary]   # 从字面量簇生成 tokens.css + tokens.seed.json 草稿
+polish vocab <target|--starter=brand> [--summary]   # 把根令牌（或品牌起步集）读作结构化词表（只读）
+polish instructions [<target>]                        # 打印令牌契约文本，可粘贴进 AI 工具（只读）
+polish preflight <file> [--vocab=dir] [--summary]     # 对照词表检查文件硬编码字面量；有漂移则退出码 1（只读）
 polish doctor [--install] [--summary]      # 检查可选依赖；--install 自动安装缺失项
-polish explain <finding-type>              # 解释某类发现的含义与修复方法
-polish mcp                     # 启动 MCP 服务器（stdin/stdout 上的 JSON-RPC）
+polish explain <finding-type>              # 解释某类发现的含义与修法
+polish mcp                       # 启动 MCP 服务器（stdin/stdout JSON-RPC）
 ```
 
-**`--summary`** 以人类可读的摘要替代原始 JSON 输出——在终端查看结果时非常理想。适用于所有命令：
+`--summary` 输出人类可读的摘要而非原始 JSON。TTY 下发现按严重程度着色。
 
-```bash
-polish audit ./my-project --summary
-# 令牌审计摘要
-# ...
-# 发现 130 个问题：
-#   [判断性] 10 个 conflict
-#   [机械性] 34 个 duplicate-value
-# ...
-```
+**核心思路是机械/判断二分：** 13 类发现中只有 `duplicate-value` 会自动修复。其余全部摆到你面前并附清晰解释——决定权始终在你，绝不静默修补。
 
-当输出到终端时，发现会按严重程度**着色显示**——错误为红色，警告为黄色，信息为绿色。输出被管道或重定向时颜色会自动关闭。
+## Agent 集成
 
-**`--install`**（仅 doctor）自动安装缺失的可选依赖。不加此标志时，doctor 仅报告缺失项并展示需手动执行的安装命令：
-
-```bash
-polish doctor              # 检查已安装项，对缺失项展示安装命令
-polish doctor --install    # 检查并自动安装缺失的可选依赖
-```
-
-**`polish explain`** 打印任意发现类型的通俗解释——含义、为何重要、如何修复。在报告中看到某个发现类型时，无需查阅文档即可快速理解：
-
-```bash
-polish explain conflict
-polish explain hardcoded
-```
-
-**`polish confirm`** 应用设计师确认的判断性决策——这些是 `polish diff` 无法自动修复、需要人工判断的发现。传入一个决策 JSON 文件和目标目录，polish 会重新扫描目标、将每条决策解析为补丁，并带备份保护地执行。
-
-```json
-// decisions.json
-{
-  "decisions": [
-    { "action": "delete", "token": "--primary" },
-    { "action": "alias", "from": "--heading", "to": "--text" },
-    { "action": "rename", "from": "--bg", "to": "--background" }
-  ]
-}
-```
-
-```bash
-polish confirm decisions.json --target=./my-project --summary
-```
-
-支持三种决策动作：
-
-| 动作 | 效果 | 用途 |
-|------|------|------|
-| `delete` | 删除令牌声明 | 孤儿令牌 |
-| `alias` | 将值替换为 `var(--to)` | 有选定主令牌的重复值 |
-| `rename` | 跨文件重写所有出现处 | 命名空间碎片化 |
-
-同样的决策也可以通过向导的**确认**步骤（第 3 步，共 5 步）交互式收集。
-
-**`polish report`** 生成一个自包含的交互式 HTML 报告——在任意浏览器中打开，无需命令行或 JSON 即可审查发现。发现按严重程度着色，并分为错误/警告/信息三组。每张卡片展示发现类型、文件与行号、证据和建议；颜色值旁渲染色块，可一眼识别颜色。简单决策（删除孤儿令牌、别名重复值）配有复选框——勾选你同意的项，点击**下载**或**复制 decisions.json** 导出。报告同时给出下一步要运行的 `polish confirm` 命令，也可以把 `decisions.json` 交给 AI 代理执行。
-
-```bash
-polish report ./my-project                        # 在目标目录写入 polish-report.html
-polish report ./my-project --output=report.html   # 写入指定路径
-polish report ./my-project --ignore=node_modules  # 跳过目录
-```
-
-HTML 完全自包含——不依赖外部 CSS、JS 或网络请求——可邮件分享、放入仓库或离线打开。
-
-### 生成侧集成
-
-Polish 在两个世界工作：审计磁盘上已有的内容，并在文件生成之前帮助保持令牌优先。生成侧层**完全只读**——不会静默重写任何内容。
-
-- `polish vocab <target>` — 根令牌的结构化词汇表，按类别（color / space / radius / font-size）分组，`gaps` 列出没有令牌的类别。`--starter=<brand>` 从内置品牌（vercel、stripe、linear、notion、anthropic、github、shadcn、figma）生成起始词汇表。
-- `polish instructions [<target>]` — 令牌合约文本：始终使用 `var(--name)`，绝不使用原始字面量；候选豁免标记 `/* polish: candidate */`；用 `polish preflight` / `polish check` 验证。传入 target 可内联嵌入项目允许的根令牌。
-- `polish preflight <file> [--vocab=dir]` — 对照词汇表检查单个文件的硬编码字面量。未匹配的字面量获得建议名称 `--{kind}-{n}`。带候选标记的行单独列出并豁免匹配。退出 0 = 干净，1 = 发现偏离。
-
-候选标记：
-
-| 语言 | 形式 |
-|----------|------|
-| CSS / SCSS / Less | `/* polish: candidate */` |
-| JS / TS / JSX / TSX / MJS / CJS | `// polish: candidate` |
-| HTML | `<!-- polish: candidate -->` |
-| Vue / Svelte | 三种任选其一（按语言识别） |
-
-标记区分大小写，且必须出现在它所豁免的硬编码值所在的同一行。
-
-**MCP：** 服务器通过 MCP `prompts` 能力暴露 `polish_vocab` 和 `polish_preflight` 工具，以及 `polish_token_contract` 提示，让代理无需手动粘贴即可获得合约。
-
-## 交互式向导
-
-不带参数运行 `polish`（或运行 `polish wizard`）即启动交互式向导，逐步引导你完成完整流水线——审计、计划、确认、补丁、应用——每一步都有确认提示。无需重定向 JSON 文件，无需记忆命令参数。
-
-```bash
-polish
-# ▸ polish — 设计令牌超级工具
-#
-# 第 1 步：审计
-# 要扫描的项目目录 [.]: .
-# 正在扫描...
-#   发现 130 个问题：10 个 conflict，34 个 duplicate-value，……
-# 继续构建操作计划？[Y/n/q] y
-#
-# 第 2 步：计划
-#   10 个判断性操作（建议人工审查）
-#   34 个机械性操作（可自动修复）
-# 继续审查决策并生成补丁？[Y/n/q] y
-#
-# 第 3 步：确认
-#   2 个判断性发现需要你的决策：
-#   删除 --primary？[y/N/q] y
-#   ✓ 将删除 --primary
-#   1 个补丁来自已确认的决策
-#
-# 第 4 步：补丁
-#   已生成 35 个补丁（34 个机械性 + 1 个已确认）。
-# 立即应用这些补丁？[Y/n/q] y
-#
-#   ✓ 已应用 35 个补丁，0 个失败
-#   已创建 2 个备份文件
-# 完成。
-```
-
-每一步都可以回答 **y**（继续）、**n**（跳到下一步）或 **q**（完全退出——不做任何更改）。也可以传入 `--target=dir` 和 `--ignore=a,b` 来跳过初始的目录与忽略模式提示。
-
-向导在你确认应用之前不会修改任何文件。即使确认应用，每个被修改的文件也会先以 `.backup` 后缀备份，再写入更改。
-
-不加 `--summary` 时，所有命令输出原始 JSON，便于管道传递和程序化使用。
-
-## MCP 服务器
-
-polish 通过 Model Context Protocol 暴露 12 个工具，因此任何 AI 编程代理（Qoder、Claude 等）都能驱动完整流水线。
-
-添加到你的 MCP 配置（`mcp.json`、`.mcp.json` 或你的代理配置）：
-
-```json
-{
-  "mcpServers": {
-    "polish": {
-      "command": "polish",
-      "args": ["mcp"]
-    }
-  }
-}
-```
-
-如果 `polish` 不在代理的 PATH 中，改用 `npx`：
+**MCP 服务器** —— 任何 AI 编码 agent（Claude、Qoder 等）都能驱动 polish。加入 MCP 配置：
 
 ```json
 {
@@ -379,178 +106,114 @@ polish 通过 Model Context Protocol 暴露 12 个工具，因此任何 AI 编�
 }
 ```
 
-可用工具：
+12 个工具覆盖完整闭环——`polish_audit`、`polish_seed` 等流水线工具、生成侧的 `polish_vocab` / `polish_preflight`，以及 `polish_token_contract` prompt，agent 无需手动粘贴即可拿到契约。
 
-| 工具 | 描述 |
-|------|-------------|
-| `polish_extract` | 从目录中提取令牌声明 |
-| `polish_audit` | 扫描 + 交叉比对，生成发现 |
-| `polish_measure` | 为审计规范化运行时观测数据 |
-| `polish_plan` | 将发现转换为排序后的分类操作队列 |
-| `polish_diff` | 从计划生成机械性补丁 |
-| `polish_apply` | 带备份保护执行补丁，失败时自动回滚 |
-| `polish_rollback` | 从 apply 运行的备份清单恢复文件 |
-| `polish_doctor` | 检查可选依赖和环境健康状态 |
-| `polish_style_lookup` | 查询品牌 DESIGN.md 设计令牌数据 |
-| `polish_seed` | 从重复字面值生成草稿 tokens.css + tokens.seed.json |
-| `polish_vocab` | 根令牌的结构化词汇表（或通过 `starter` 使用品牌起始集） |
-| `polish_preflight` | 对照词汇表对代码文本进行只读的生成时检查 |
+**安装提示** —— 非技术用户把下面这段粘贴给任意 AI 聊天工具，agent 会自动安装并审计：
 
-服务器还通过 MCP `prompts` 能力暴露一个**提示**：
+```text
+请使用 "polish" 工具审计我项目中的设计令牌。
 
-- `polish_token_contract` — 供代理使用的令牌合约文本（可选 `target` 参数会内联嵌入项目允许的根令牌）。
+1. 全局安装 polish 工具：
+   npm install -g polish-design-tokens
+
+2. 对我的项目目录执行审计：
+   [粘贴你的项目路径]
+
+3. 用非技术语言汇报发现：
+   - 存在哪些令牌问题（硬编码颜色、重复值、悬空引用、冲突等）
+   - 哪些可以自动修复，哪些需要我决定
+   - 给出清晰摘要，不要原始 JSON
+
+不要应用任何修复或修改任何文件。只安装、审计、汇报。
+```
+
+## 原理与边界
+
+- **默认只读** —— `audit`、`check`、`vocab`、`instructions`、`preflight` 从不写文件。
+- **人把关** —— `confirm` 是唯一会改写源码的路径，且只应用你确认过的决策。每次写入都有 `.backup` 备份，失败的运行会整体回滚。
+- **静态分析，无运行时** —— 扫描 CSS/SCSS/LESS/HTML/JS/TS/Vue/Svelte 源码。运行时测量可使用导出的 `measure()` 函数，用于 `runtime-drift` 与 `hardcoded` 发现。
+- **不做的** —— 不做 SaaS 或托管 dashboard，不做通用 linter（语法交给 Stylelint，polish 管的是令牌*关系*），不做遥测，不做 LLM middleware。一个工具，一个任务：让 AI 生成的页面变成可维护的。
+
+## 安装
+
+```bash
+npm install -g polish-design-tokens      # 全局 CLI
+npm install polish-design-tokens --save-dev   # 作为项目依赖
+```
+
+需要 Node.js ≥ 18。完全离线可用——无运行时依赖。
+
+## 可选技能
+
+`polish doctor` 会报告哪些可选技能可以增强体验——令牌审计一个都不需要：
+
+| 技能 / 工具 | 作用 |
+|---|---|
+| `awesome-design-md` | 54 份品牌 DESIGN.md（Vercel、Stripe、Linear、Notion 等）——支撑 `polish_style_lookup` |
+| `dembrandt` | 设计令牌分析与分类——与 polish 的审计互补 |
+| `taste` | 前端艺术方向——为判断性发现提供决策参考 |
+| `impeccable` | 生产级前端生成——按你的令牌体系构建界面 |
+
+## 交互式向导
+
+不带参数运行 `polish`，进入引导式流水线：审计 → 计划 → 确认 → 补丁 → 应用，每一步都有确认提示。不需要记 JSON 文件和命令行参数。向导在应用步骤你确认之前，绝不修改文件。
+
+## 流水线
+
+```
+findings.json → [polish plan] → plan.json → [polish diff] → patches.json → [polish apply] → files
+```
+
+- **计划** 把发现分为机械性（可自动修复）或判断性（需要决策），并按优先级排序。
+- **补丁** 只为机械性项生成补丁。
+- **应用** 带备份保护执行——要么全做要么不做：失败的运行会回滚本次写入的所有文件。
 
 ## Node.js API
 
 ```javascript
-import { plan, generateDiffs, apply } from 'polish-design-tokens';
-import { extract, audit, runPipeline, measure, runWizard } from 'polish-design-tokens';
+import { audit, runPipeline, seed, preflight, createDemo } from 'polish-design-tokens';
 
-// 完整流水线：扫描 → 审计 → 计划 → 差异（不应用）
-const { graph, findings, plan, patches } = runPipeline('./my-project');
+const { graph, findings, plan, patches } = runPipeline('./my-project'); // scan → audit → plan → diff（不应用）
 
-// 交互式向导（审计 → 计划 → 差异 → 应用，带确认提示）
-const wizardResult = await runWizard({ target: './my-project' });
-
-// 手动逐步操作
-const graph = extract('./my-project');
-const report = audit('./my-project');
-const actions = plan(report.findings);
-const patches = generateDiffs(actions);
-const result = await apply(patches);
+const demo = createDemo();          // 写入样例项目（demo 命令的固定输入）
+const seedResult = seed('./my-project');   // 生成 tokens.css + tokens.seed.json 草稿
 ```
 
-### API 参考
-
-| 函数 | 签名 | 描述 |
-|----------|-----------|-------------|
-| `extract` | `(target: string, ignore?: string[]) → DeclarationGraph` | 扫描目录中的令牌声明和引用 |
-| `audit` | `(target: string, ignore?: string[], observation?: RuntimeObservation) → AuditReport` | 扫描 + 交叉比对，生成发现 |
-| `runPipeline` | `(target: string, ignore?: string[], observation?: RuntimeObservation) → PipelineResult` | 完整流水线：提取 → 审计 → 计划 → 差异（不应用） |
-| `scan` | `(target: string, ignore?: string[]) → DeclarationGraph` | 底层扫描，与 `extract` 相同 |
-| `cross` | `(graph: DeclarationGraph, observation?: RuntimeObservation) → AuditReport` | 从声明图判定发现 |
-| `measure` | `(docs?: unknown[]) → RuntimeObservation` | 为审计规范化运行时观测数据 |
-| `plan` | `(findings: Finding[]) → PlanAction[]` | 将发现排序分类为操作队列 |
-| `generateDiffs` | `(planItems: PlanAction[]) → Patch[]` | 从计划生成机械性补丁 |
-| `apply` | `(patches: Patch[], target?: string) → Promise<ApplyResult>` | 带备份保护应用补丁（target 默认为 cwd） |
-| `confirm` | `(decisions: Decision[], graph: DeclarationGraph) → { patches: Patch[], unmatched: Array<{ decision: Decision; reason: string }> }` | 将设计师确认的决策解析为补丁 |
-| `seed` | `(target: string, opts?: { output?: string, force?: boolean }) → SeedResult` | 从字面簇生成草稿令牌系统（tokens.css + tokens.seed.json） |
-| `generateReport` | `(report: AuditReport) → string` | 生成自包含的交互式 HTML 报告 |
-| `runWizard` | `(opts?: WizardOptions) → Promise<WizardResult>` | 交互式引导流水线，带确认提示 |
-
-已内置 TypeScript 类型定义——无需 `@types` 包。所有类型从包根目录导出。
+自带 TypeScript 类型声明，无需 `@types` 包。完整签名见 [docs/api-reference.md](docs/api-reference.md)。
 
 ### 格式支持
 
-polish 扫描以下文件类型。每种类型均解析 CSS 自定义属性声明和 `var()` 引用：
-
 | 文件类型 | 扩展名 | 提取内容 |
 |-----------|-----------|-------------------|
-| CSS | `.css` | 所有 `--name: value` 声明和 `var(--name)` 引用 |
-| SCSS / LESS | `.scss`, `.less` | 与 CSS 相同 |
+| CSS | `.css` | 全部 `--name: value` 声明与 `var(--name)` 引用 |
+| SCSS / LESS | `.scss`, `.less` | 同 CSS |
 | HTML | `.html`, `.htm` | `<style>` 块、内联 `style=""` 属性、`<script>` 样式对象 |
-| JavaScript / TypeScript | `.js`, `.ts`, `.jsx`, `.tsx`, `.mjs`, `.cjs` | 内联样式对象和 `setProperty()` 调用；JSX 文本内容会被忽略 |
+| JavaScript / TypeScript | `.js`, `.ts`, `.jsx`, `.tsx`, `.mjs`, `.cjs` | 内联样式对象与 `setProperty()` 调用；JSX 文本内容忽略 |
 | Vue / Svelte | `.vue`, `.svelte` | `<template>` 内联样式、`<script>` 样式对象、`<style>` 块 |
 
-`node_modules`、`dist`、`build`、`.git`、`.next`、`.cache` 及其他常见构建/依赖目录中的文件会自动跳过。使用 `ignore` 选项可排除更多路径片段。
-
-### MCP 集成详情
-
-所有 10 个 MCP 工具均接受和返回 JSON。关键参数：
-
-- **`polish_extract`** — `{ target: string, ignore?: string[] }` → `DeclarationGraph`
-- **`polish_audit`** — `{ target: string, ignore?: string[], observation?: object }` → `{ findings, summary, graphSummary, observation }`
-- **`polish_measure`** — `{ documents: unknown[] }` → `RuntimeObservation`
-- **`polish_plan`** — `{ findings: Finding[] }` → `{ plan, summary }`
-- **`polish_diff`** — `{ plan: PlanAction[], target?: string }` → `{ patches, preview }`
-- **`polish_apply`** — `{ patches: Patch[], target: string }` → `ApplyResult`
-- **`polish_rollback`** — `{ backups: { file, backup }[], target: string }` → `RollbackResult`
-- **`polish_doctor`** — `{}` → 依赖健康检查
-- **`polish_style_lookup`** — `{ brand?: string }` → 品牌设计令牌参考
-- **`polish_seed`** — `{ target: string, output?: string, force?: boolean }` → `{ tokensCss, seedFile, outputFiles, tokenCount, clusterCount }`
-
-当未找到外部 skill 文件时，`polish_style_lookup` 工具回退到内置品牌数据（Vercel、Stripe、Linear、Notion、Anthropic、GitHub、shadcn、Figma），使其在任何机器上无需额外设置即可工作。
-
-## 静态分析 vs 运行时分析
-
-**polish-design-tokens** 执行**静态分析**——它扫描源文件（CSS、SCSS、HTML、JS/TS）以查找令牌声明、引用和冲突。这适用于任何项目、任何环境，无需额外设置。
-
-**运行时测量**（在真实浏览器中检查实际渲染值）通过本包导出的 `measure()` 函数提供。它检测只有在真实浏览器中评估令牌时才出现的 `runtime-drift` 和 `hardcoded` 发现。这需要 Chrome DevTools 可用。如果你不想直接调用该函数，配套的浏览器自动化 MCP 包可以封装 `measure()` 提供现成工具。
-
-对于大多数用例——审计项目源码、修复机械性问题、验证令牌一致性——`polish-design-tokens` 中的静态流水线已经足够。当你需要验证用户在浏览器中实际看到的内容时，请使用 `measure()`（或浏览器自动化配套工具）。
+`node_modules`、`dist`、`.git` 等构建目录自动跳过。
 
 ## 能发现什么
 
-**机械性（可通过 `polish diff` + `polish apply` 自动修复）：**
+**机械性（由 `polish diff` + `polish apply` 自动修复）：**
 
-- **`duplicate-value`** — 两个或更多令牌名共享同一值。修复：将次要令牌别名到主要令牌。
+- **`duplicate-value`** —— 多个令牌名共用同一个值。修法：次级令牌别名到主令牌。
 
-**判断性（标记供人工审查，不自动生成补丁）：**
+**判断性（标记供人工审查）：** `conflict`、`dangling`、`orphan`、`namespace`、`hardcoded`、`runtime-drift`、`cascade-override`、`state-variation`、`theme-variation`、`dynamic-variable`、`literal-cluster`（重复字面量值——令牌候选，即 `polish seed` 的入口）。
 
-- **`dangling`** — 令牌被引用但从未声明。需要提供规范值——自动插入 `inherit` 可能产生无效或损坏的 CSS。
-- **`hardcoded`** — 直接使用原始颜色或间距值而非令牌引用。需要选择映射到哪个令牌。仅运行时测量（`measure()`）可发现，静态扫描不会产生此类发现。
-- **`conflict`** — 同一令牌名以不同值声明。需要选择规范值。
-- **`cascade-override`** — 普通 CSS 层叠产生非预期的值变异。需要决定重构还是接受。
-- **`namespace`** — 多种命名约定共存（如 `--color-*` 和 `--bg-*`）。需要统一命名。
-- **`orphan`** — 已声明但从未被引用。需要决定删除还是保留。
-- **`runtime-drift`** — 运行时测量时令牌值在不同页面间不同。需要调查源头。仅运行时测量（`measure()`）可发现，静态扫描不会产生此类发现。
-- **`state-variation`** — 令牌值在不同组件状态间变化（如 `:hover`、`:focus`）。需要决定是否拆分为独立令牌还是接受变化。
-- **`theme-variation`** — 令牌值在不同主题间变化（如深色/浅色）。需要决定是否规范化主题结构。
-- **`dynamic-variable`** — 具有动态（非静态）值的令牌，如运行时计算的值。需要决定如何处理动态行为。
-- **`literal-cluster`**（信息 / 判断性 / 优先级 13）— 同一个字面值在项目中被反复使用——一个令牌候选。
-
-### 从无令牌到令牌的桥梁
-
-尚无令牌系统的项目同样可以采用 polish。`literal-cluster` 发现会将项目中重复出现的字面值（颜色、间距、圆角、字号）作为令牌候选呈现出来。流程如下：
-
-1. 运行 `polish seed <target>`，生成草稿 `tokens.css` 与权威的 `tokens.seed.json`（命名映射 + `tokenize` 决策）。
-2. 在 `tokens.seed.json` 中编辑令牌名称，使其符合你的命名规范。
-3. 运行 `polish confirm tokens.seed.json --target=<target>`，将字面值替换为 `var()` 引用。
-
-备份与回滚照常生效——每次 `confirm` 运行在写入前都会备份，运行失败时会自动回滚。
+运行 `polish explain <类型>` 可查看任意发现类型的白话解释。
 
 ## 故障排查
 
-**`polish_style_lookup` 返回 `found: false`**
-未找到外部 design-md skill 文件，且未提供品牌名。传入 `brand` 参数（如 `"vercel"`、`"stripe"`）以使用内置品牌数据，或安装 awesome-design-md skill 以获得完整覆盖。
-
-**`polish apply` 报告 `before text not found`**
-补丁的 `before` 字符串与文件内容不完全匹配——空白、引号或行内容可能有差异。检查 `.backup` 文件（在每次应用前创建），并从新的审计重新生成补丁。
-
-**没有观测数据却出现 `runtime-drift` 发现**
-运行时发现（`runtime-drift`、`hardcoded`）需要来自 `measure()` 的 `RuntimeObservation`。仅静态审计不会产生它们。调用 `measure()` 传入浏览器观测到的变量数据，并将其作为 `observation` 参数传给 `audit()` 或 `cross()`。
-
-**大型项目扫描缓慢**
-扫描器零依赖且单线程。对于包含数千文件的项目，使用 `ignore` 选项排除不包含令牌的目录。二进制文件（通过空字节检测）会自动跳过。
-
-## 性能说明
-
-- **扫描** 为 O(n × m)，其中 n 为文件数，m 为平均文件大小。解析器对 CSS 使用单遍状态机，对 HTML/JS 使用基于正则的提取——无 AST 解析开销。
-- **交叉比对** 在最坏情况下为 O(d²) 用于冲突检测，其中 d 为每个令牌名的声明数。实践中，大多数令牌少于 10 个声明，因此可忽略不计。
-- **应用** 对每个文件只读一次、只写一次，无论有多少补丁针对它。每个文件只创建一次备份。
-- 工具具有**零运行时依赖**——运行时无需 npm install，除包本身外。
-
-## 为何使用
-
-- **闭环** — 提取 → 审查 → 应用，无需手动打补丁
-- **安全** — 仅自动应用机械性修复；判断性问题被标记
-- **有备份** — 任何应用前自动备份文件
-- **代理就绪** — MCP 协议让任何 AI 编程代理都能驱动流水线
-- **零依赖** — 纯 JavaScript，在任何运行 Node.js 的地方都能工作
-
-## 仓库结构
-
-| 目录 | 描述 |
-|-----------|-------------|
-| `polish-mono/` | 统一 npm 分发包（`polish-design-tokens`）——核心工具、CLI、MCP 服务器、测试 |
-| `examples/` | 包含已知令牌问题的示例项目 |
-| `docs/` | 设计规格和实现计划 |
+- **`polish apply` 报 `before text not found`** —— 补丁的 `before` 与文件内容不完全一致。查看 `.backup` 文件，重新审计后再生成补丁。
+- **`polish_style_lookup` 返回 `found: false`** —— 传入 `brand` 参数（如 `"linear"`）使用内置品牌数据。
+- **出现 `runtime-drift` / `hardcoded` 发现但没有数据** —— 这两类需要 `measure()` 提供的 `RuntimeObservation`，静态扫描不会产生。
+- **大项目扫描慢** —— 扫描器零依赖且单线程；用 `--ignore=` 排除目录。
 
 ## 示例
 
-参见 [`examples/walkthrough/`](https://github.com/maxdeng007/polish-design-tokens/tree/main/examples/walkthrough/)——在演示项目上运行完整流水线（审计 → 计划 → 差异 → 应用）的完整可执行演练，包含真实流水线输出、可视化流程图和终端截图。
-
-另见 [`examples/legacy-token-audit/noah-sample/`](https://github.com/maxdeng007/polish-design-tokens/tree/main/examples/legacy-token-audit/noah-sample/)——token-audit 时代的归档产物：覆盖所有发现类型的丰富测试用例，包含重复值、硬编码颜色和悬空引用的真实样式表。由旧工具生成，仅供参考。
+- [`examples/walkthrough/`](https://github.com/maxdeng007/polish-design-tokens/tree/main/examples/walkthrough/) —— 完整的可运行流水线演练，含真实输出。
+- [`examples/legacy-token-audit/noah-sample/`](https://github.com/maxdeng007/polish-design-tokens/tree/main/examples/legacy-token-audit/noah-sample/) —— 覆盖全部发现类型的归档测试案例。
 
 ## 许可证
 

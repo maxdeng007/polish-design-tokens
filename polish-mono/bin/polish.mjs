@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * polish — Design token superpower tool
+ * polish — Make AI-generated pages maintainable.
  * Extract · Critique · Apply
  */
 
@@ -18,7 +18,7 @@ import { vocab, starterVocab } from '../src/vocab.js';
 import { instructions } from '../src/instructions.js';
 import { preflight } from '../src/preflight.js';
 
-const USAGE = `polish — Design token superpower tool
+const USAGE = `polish — Make AI-generated pages maintainable
 
 Usage:
   polish                                  Launch the interactive wizard
@@ -33,6 +33,7 @@ Usage:
   polish rollback <backups.json> [--target=dir] [--summary]  Restore files from an apply run's backup manifest
   polish confirm <decisions.json> [--target=dir] [--summary]  Apply designer-confirmed judgmental decisions
   polish seed  <target> [--output=dir] [--force] [--summary]   Generate a draft tokens.css + tokens.seed.json from literal clusters
+  polish demo  [--target=dir]                               Generate a reproducible sample AI-generated project (temp dir by default) and print the next commands
   polish vocab <target|--starter=brand> [--summary]     Read root tokens (or a brand starter) as a vocab
   polish instructions [<target>]                          Print the token contract instructions text
   polish preflight <file> [--vocab=dir] [--summary]      Read-only check of a file against a vocab (exit 1 if drift)
@@ -303,6 +304,20 @@ async function main() {
     } else {
       console.log(JSON.stringify(result, null, 2));
     }
+    process.exit(0);
+  }
+
+  if (cmd === 'demo') {
+    let result;
+    try {
+      const { createDemo } = await import('../src/demo.js');
+      result = createDemo(targetFlag ? { target: resolve(targetFlag) } : {});
+    } catch (e) {
+      console.error(`Error: ${e.message}`);
+      process.exit(1);
+    }
+    const { formatDemo } = await import('../src/format.js');
+    console.log(formatDemo(result));
     process.exit(0);
   }
 

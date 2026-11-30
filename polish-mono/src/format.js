@@ -262,6 +262,23 @@ export function formatSeed(result) {
   return lines.join('\n');
 }
 
+/** Format the demo command output: where the sample landed and what to run next. */
+export function formatDemo(result) {
+  const lines = [
+    c(ANSI.bold, 'polish demo — sample AI-generated project'),
+    `  Written to: ${result.target}`,
+    `  ${result.files.join(' · ')}`,
+    `  ${result.clusterCount} repeated literal value(s) — ready to tokenize`,
+    '',
+    'Next:',
+    `  polish seed ${result.target}                       # draft tokens.css + tokens.seed.json`,
+    `  #   review/edit the names in tokens.seed.json`,
+    `  polish confirm tokens.seed.json --target=${result.target}`,
+    `  polish check ${result.target} --summary             # re-audit: expect zero literal clusters`,
+  ];
+  return lines.join('\n');
+}
+
 /** Format a doctor report (output of polish_doctor()) as a plain-language summary. */
 export function formatDoctor(report) {
   const lines = [];
