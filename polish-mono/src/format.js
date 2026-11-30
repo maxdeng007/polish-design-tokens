@@ -448,4 +448,24 @@ export function formatVocab(result) {
   return lines.join('\n');
 }
 
+/** Format a preflight report (output of preflight()) as a plain-language summary. */
+export function formatPreflight(result) {
+  const lines = [];
+  lines.push(`Preflight (${result.lang}) — ${result.summary.literalCount} literal(s), ` +
+    `${result.summary.matchedCount} matched, ${result.summary.unmatchedCount} unmatched, ` +
+    `${result.summary.candidateCount} candidate(s)`);
+  for (const lit of result.literals) {
+    if (lit.status === 'matched') {
+      lines.push(`  line ${lit.line}: ${lit.value} → ${lit.token} (matched)`);
+    } else {
+      lines.push(`  line ${lit.line}: ${lit.value} → unmatched, suggest ${lit.suggestion}`);
+    }
+  }
+  for (const c of result.candidates) {
+    lines.push(`  line ${c.line}: ${c.value} (candidate — ${c.marker})`);
+  }
+  lines.push(result.clean ? 'Clean: no unmatched literals.' : 'Not clean: fix unmatched literals or mark them as candidates.');
+  return lines.join('\n');
+}
+
 export { MECHANICAL_IDS, useColor, ANSI };
