@@ -8,6 +8,23 @@ new capabilities bump the minor version, fixes and polish bump the patch version
 
 ## [Unreleased]
 
+## [1.13.2] - 2026-11-30
+
+### Fixed
+
+- **Same-line same-value different-kind tokenize substitutions no longer
+  cross-contaminate** — `polish confirm` previously merged per-line
+  substitutions by value alone and applied them with a global `replace()`,
+  so a line like `.x { padding: 24px; font-size: 24px }` turned **both**
+  occurrences into the same token (the font-size token), leaving the space
+  token orphaned while reporting a clean run. Substitutions are now positional:
+  each value occurrence is attributed to the nearest preceding property
+  declaration on its line and rewritten only when that declaration's kind
+  matches the decision's kind, applied back-to-front so offsets stay stable.
+  Subs are deduped by value **and** kind; one replace patch per line,
+  apply's all-or-nothing/backup semantics, and kind-less legacy behaviour
+  are unchanged.
+
 ## [1.13.1] - 2026-11-30
 
 ### Fixed

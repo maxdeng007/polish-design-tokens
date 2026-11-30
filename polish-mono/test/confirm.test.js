@@ -340,6 +340,92 @@ test('confirm keeps kind-less tokenize decisions matching by value alone (legacy
   cleanup();
 });
 
+test('confirm keeps same-line same-value different-kind substitutions distinct', async () => {
+  const dir = makeProject(':root {\n  --space-6: 24px;\n  --font-size-6: 24px;\n}\n', {
+    'a.css': '.x { padding: 24px; font-size: 24px; }\n'
+  });
+  const graph = scan(dir);
+  const { patches, unmatched } = confirm(
+    [
+      { action: 'tokenize', value: '24px', kind: 'space', to: '--space-6' },
+      { action: 'tokenize', value: '24px', kind: 'font-size', to: '--font-size-6' }
+    ],
+    graph,
+    dir
+  );
+  assert.equal(unmatched.length, 0);
+  assert.equal(patches.filter(p => p.type === 'replace').length, 1, 'same line composes ONE replace patch');
+  const result = await apply(patches, dir);
+  assert.equal(result.failed.length, 0);
+  const css = fs.readFileSync(path.join(dir, 'a.css'), 'utf8');
+  assert.equal(css, '.x { padding: var(--space-6); font-size: var(--font-size-6); }\n');
+  cleanup();
+});
+
+test('confirm keeps JS camelCase same-line same-value different-kind substitutions distinct', async () => {
+  const dir = makeProject(':root {\n  --space-6: 24px;\n  --font-size-6: 24px;\n}\n', {
+    'a.js': "const s = { padding: '24px', fontSize: '24px' };\n"
+  });
+  const graph = scan(dir);
+  const { patches, unmatched } = confirm(
+    [
+      { action: 'tokenize', value: '24px', kind: 'space', to: '--space-6' },
+      { action: 'tokenize', value: '24px', kind: 'font-size', to: '--font-size-6' }
+    ],
+    graph,
+    dir
+  );
+  assert.equal(unmatched.length, 0);
+  const result = await apply(patches, dir);
+  assert.equal(result.failed.length, 0);
+  const js = fs.readFileSync(path.join(dir, 'a.js'), 'utf8');
+  assert.equal(js, "const s = { padding: 'var(--space-6)', fontSize: 'var(--font-size-6)' };\n");
+  cleanup();
+});
+
+test('confirm keeps multi-component and same-value different-kind substitutions distinct on one line', async () => {
+  const dir = makeProject(':root {\n  --space-2: 8px;\n  --space-4: 16px;\n  --font-size-4: 16px;\n}\n', {
+    'a.css': '.x { padding: 8px 16px; font-size: 16px; }\n'
+  });
+  const graph = scan(dir);
+  const { patches, unmatched } = confirm(
+    [
+      { action: 'tokenize', value: '8px', kind: 'space', to: '--space-2' },
+      { action: 'tokenize', value: '16px', kind: 'space', to: '--space-4' },
+      { action: 'tokenize', value: '16px', kind: 'font-size', to: '--font-size-4' }
+    ],
+    graph,
+    dir
+  );
+  assert.equal(unmatched.length, 0);
+  const result = await apply(patches, dir);
+  assert.equal(result.failed.length, 0);
+  const css = fs.readFileSync(path.join(dir, 'a.css'), 'utf8');
+  assert.equal(css, '.x { padding: var(--space-2) var(--space-4); font-size: var(--font-size-4); }\n');
+  cleanup();
+});
+
+test('confirm kind-less decisions claim only occurrences no kinded decision claimed', async () => {
+  const dir = makeProject(':root {\n  --space-6: 24px;\n  --font-size-6: 24px;\n}\n', {
+    'a.css': '.x { padding: 24px; font-size: 24px; }\n'
+  });
+  const graph = scan(dir);
+  const { patches, unmatched } = confirm(
+    [
+      { action: 'tokenize', value: '24px', to: '--space-6' },
+      { action: 'tokenize', value: '24px', kind: 'font-size', to: '--font-size-6' }
+    ],
+    graph,
+    dir
+  );
+  assert.equal(unmatched.length, 0);
+  const result = await apply(patches, dir);
+  assert.equal(result.failed.length, 0);
+  const css = fs.readFileSync(path.join(dir, 'a.css'), 'utf8');
+  assert.equal(css, '.x { padding: var(--space-6); font-size: var(--font-size-6); }\n');
+  cleanup();
+});
+
 test('confirm reports an invalid token name as unmatched', () => {
   const dir = makeProject(':root {\n  --color-1: #fff;\n}\n', {
     'a.css': 'a { color: #fff; }\nb { color: #fff; }\n'

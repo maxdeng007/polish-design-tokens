@@ -19,18 +19,23 @@
  * Tokenize patches substitute literal occurrences with var(${to}). All
  * substitutions on the same file+line — across every tokenize decision —
  * are merged into ONE replace patch per line, so apply() never sees two
- * patches whose `before` is identical. One `add` patch is appended per
- * undeclared `to` target in tokens.css. Two decisions mapping the same
- * value AND kind to different token names, or two decisions with
- * different values mapping to the same token name, are ambiguous and
- * refuse the whole run. Same value under different kinds (e.g. 24px as
- * padding and as font-size) is NOT ambiguous — the kinds split them.
+ * patches whose `before` is identical. Each substitution is positional:
+ * an occurrence is rewritten only when the nearest preceding property
+ * declaration on its line carries the decision's kind, so same-value
+ * occurrences under different properties (24px as padding and as
+ * font-size) keep their own tokens instead of one token winning both.
+ * One `add` patch is appended per undeclared `to` target in tokens.css.
+ * Two decisions mapping the same value AND kind to different token names,
+ * or two decisions with different values mapping to the same token name,
+ * are ambiguous and refuse the whole run. Same value under different
+ * kinds (e.g. 24px as padding and as font-size) is NOT ambiguous — the
+ * kinds split them.
  */
 
 import fsSync from 'fs';
 import path from 'path';
 
-import { normalizeValue } from './lib/parse.js';
+import { normalizeValue, LITERAL_PROPS, normalizeProp } from './lib/parse.js';
 
 /** Resolve a graph file path against the scan target, mirroring apply(). */
 function resolveFile(file, target) {
@@ -80,6 +85,22 @@ function findRootCloseLine(target) {
 function escapeRegex(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
+
+/**
+ * Property anchors for positional tokenize substitution: every LITERAL_PROPS
+ * property in kebab and camelCase spelling (JS style objects), longest
+ * first so `background-color` wins over `background`, case-insensitive.
+ */
+const ANCHOR_RE = new RegExp(
+  '(?<![\\w-])(' +
+    [...LITERAL_PROPS.keys()]
+      .flatMap(p => [p, p.replace(/-([a-z])/g, (_, c) => c.toUpperCase())])
+      .sort((a, b) => b.length - a.length)
+      .map(escapeRegex)
+      .join('|') +
+    ')\\s*:',
+  'gi'
+);
 
 /**
  * Resolve decisions into patches and unmatched reports.
@@ -236,8 +257,13 @@ export function confirm(decisions, graph, target = process.cwd()) {
             group = { file: o.file, line: o.line, decision: d, subs: [] };
             tokenizeGroups.set(key, group);
           }
-          if (!group.subs.some(s => s.value === o.value)) {
-            group.subs.push({ value: o.value, to: d.to });
+          // Dedup by value AND kind: two decisions for the same value under
+          // different kinds are distinct substitutions on the same line and
+          // must both survive (a value-only key would drop one and let the
+          // other's token win both positions). The key is the decision's kind
+          // (undefined for legacy kind-less decisions), not the occurrence's.
+          if (!group.subs.some(s => s.value === o.value && s.kind === d.kind)) {
+            group.subs.push({ value: o.value, kind: d.kind, to: d.to });
           }
         }
         if (needsAdd.has(d.to)) {
@@ -258,10 +284,45 @@ export function confirm(decisions, graph, target = process.cwd()) {
       unmatched.push({ decision: group.decision, reason: `could not read ${group.file}:${group.line}` });
       continue;
     }
-    let after = before;
-    for (const s of group.subs) {
+    // Positional substitution: every value occurrence on the line belongs to
+    // the nearest preceding property declaration (its anchor, segmented by
+    // `; , } ) ]`). A kinded sub only rewrites occurrences whose anchor kind
+    // matches, so same-value occurrences under different properties keep
+    // their own tokens. Legacy kind-less decisions keep value-only
+    // behaviour: they claim every occurrence no kinded sub claimed first.
+    const anchors = [...before.matchAll(ANCHOR_RE)].map(m => {
+      let segStart = m.index + m[0].length;
+      while (segStart < before.length && /\s/.test(before[segStart])) segStart++;
+      let segEnd = segStart;
+      while (segEnd < before.length && !/[;,}\)\]]/.test(before[segEnd])) segEnd++;
+      return { segStart, segEnd, kind: LITERAL_PROPS.get(normalizeProp(m[1])) };
+    });
+    const claimed = new Set();
+    const targets = [];
+    const subsByKind = group.subs.filter(s => s.kind);
+    for (const s of subsByKind) {
       const re = new RegExp('(?<![\\w-])' + escapeRegex(s.value) + '(?![\\w-])', 'g');
-      after = after.replace(re, `var(${s.to})`);
+      for (const m of before.matchAll(re)) {
+        const anchor = anchors.find(a => m.index >= a.segStart && m.index < a.segEnd);
+        if (anchor && anchor.kind === s.kind && !claimed.has(m.index)) {
+          claimed.add(m.index);
+          targets.push({ start: m.index, end: m.index + s.value.length, token: `var(${s.to})` });
+        }
+      }
+    }
+    for (const s of group.subs.filter(s => !s.kind)) {
+      const re = new RegExp('(?<![\\w-])' + escapeRegex(s.value) + '(?![\\w-])', 'g');
+      for (const m of before.matchAll(re)) {
+        if (claimed.has(m.index)) continue;
+        claimed.add(m.index);
+        targets.push({ start: m.index, end: m.index + s.value.length, token: `var(${s.to})` });
+      }
+    }
+    // Apply back-to-front so earlier splices don't shift later offsets.
+    targets.sort((a, b) => b.start - a.start);
+    let after = before;
+    for (const t of targets) {
+      after = after.slice(0, t.start) + t.token + after.slice(t.end);
     }
     if (after === before) {
       unmatched.push({ decision: group.decision, reason: `value ${group.subs[0].value} no longer present at ${group.file}:${group.line}` });

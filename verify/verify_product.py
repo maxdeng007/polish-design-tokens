@@ -205,6 +205,27 @@ def verify(pkg, results, repo_root):
                   "font-size: var(--space-" not in index_html,
                   "no font-size → var(--space-*) reference in index.html")
 
+    # --- v1.13.2: same-line same-value different-kind stays distinct ----
+    # A line carrying the same literal under two properties must produce two
+    # tokens, each applied to its own occurrence — not one token winning both.
+    dir_sl = work / "sameline"
+    dir_sl.mkdir()
+    (dir_sl / "a.css").write_text(
+        ".x { padding: 24px; font-size: 24px; }\n.y { padding: 24px; font-size: 24px; }\n",
+        encoding="utf-8")
+    p_sl_init = run(cli + ["init", str(dir_sl), "--summary"], cwd=work)
+    p_sl_confirm = run(cli + ["confirm", str(dir_sl / "tokens.seed.json"),
+                              f"--target={dir_sl}", "--summary"], cwd=work)
+    sl_css = (dir_sl / "a.css").read_text(encoding="utf-8")
+    results.check("E2E: same-line same-value different-kind stays distinct",
+                  p_sl_init.returncode == 0 and p_sl_confirm.returncode == 0
+                  and "padding: var(--space-" in sl_css
+                  and "font-size: var(--font-size-" in sl_css
+                  and "padding: var(--font-size-" not in sl_css
+                  and "font-size: var(--space-" not in sl_css,
+                  f"exit={p_sl_init.returncode}/{p_sl_confirm.returncode}; "
+                  f"css={sl_css.strip()[:90]}")
+
     # --- P1: polish agent init — three platforms, one contract --------
     dir_agent = work / "agent-rules"
     dir_agent.mkdir()
@@ -301,11 +322,11 @@ def verify(pkg, results, repo_root):
 
     # --- version / CHANGELOG sync --------------------------------------
     version = pkg_json.get("version")
-    results.check("package version is 1.13.1 (v1.13.1 target)", version == "1.13.1", f"version={version}")
+    results.check("package version is 1.13.2 (v1.13.2 target)", version == "1.13.2", f"version={version}")
     changelog = (repo_root / "CHANGELOG.md").read_text(encoding="utf-8") \
         if (repo_root / "CHANGELOG.md").exists() else ""
-    results.check("CHANGELOG has a [1.13.1] entry", "## [1.13.1]" in changelog,
-                  "entry present" if "## [1.13.1]" in changelog else "entry missing")
+    results.check("CHANGELOG has a [1.13.2] entry", "## [1.13.2]" in changelog,
+                  "entry present" if "## [1.13.2]" in changelog else "entry missing")
 
     print(f"\nworkdir: {work}")
     return work

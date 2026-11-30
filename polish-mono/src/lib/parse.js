@@ -964,7 +964,8 @@ export {
   parseCss, parseHtml, parseJs, parseSfc, parseSource,
   maskLexicalJs,
   resolveVar, resolveValue, classify, refsIn, themesIn, findVarRefs,
-  normalizeValue, isAlias, isKeyword, isNumericIndex
+  normalizeValue, isAlias, isKeyword, isNumericIndex,
+  LITERAL_PROPS, normalizeProp
 };
 
 function isKeyword(v) { return KEYWORDS.test(String(v || '').trim()); }
