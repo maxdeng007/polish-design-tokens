@@ -271,13 +271,16 @@ export function confirm(decisions, graph, target = process.cwd()) {
     });
   }
   for (const [to, value] of pendingAdds) {
-    // Seed flow: tokens.css already carries a provisional declaration
-    // (--{kind}-{n}) for this value. Rename it to the chosen name instead of
-    // appending a duplicate — the old name would linger in the :root block
-    // and an EOF append would put the new one outside any block (invalid CSS).
+    // Seed flow: tokens.css already carries a provisional declaration for
+    // this value. The name is a seed product (kind-prefixed: ordinal
+    // --{kind}-{n} or a semantic --color-{role}(-{variant}) / --{kind}-{step}
+    // from P2 naming), so match by kind prefix + value rather than the old
+    // ordinal-only shape. Rename it to the chosen name instead of appending
+    // a duplicate — the old name would linger in the :root block and an EOF
+    // append would put the new one outside any block (invalid CSS).
     const provisional = decls.find(
       d => d.file === 'tokens.css' &&
-        /^--(color|space|radius|font-size)-\d+$/.test(d.name) &&
+        /^--(color|space|radius|font-size)-/.test(d.name) &&
         normalizeValue(d.raw) === normalizeValue(value)
     );
     if (provisional) {

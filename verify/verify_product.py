@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
 verify_product.py — acceptance harness for the polish-design-tokens
-productization plan (P0: v1.11.1, P1: v1.12.0).
+productization plan (P0: v1.11.1, P1: v1.12.0, P2: v1.13.0).
 
 Usage:
     python3 verify_product.py                  # npm latest
-    python3 verify_product.py 1.12.0
+    python3 verify_product.py 1.13.0
     python3 verify_product.py --src /path/to/polish-mono
 
 Covers the product-level surface:
@@ -19,6 +19,11 @@ Covers the product-level surface:
     changes, demo → init → confirm → re-audit chain, and
     `polish agent init` writing semantically identical rule files for
     Claude Code / Cursor / Windsurf
+  P2 — semantic auto-naming: seed map entries carry namingConfidence +
+    suggestionBasis, the demo fixture yields high-confidence names,
+    tokens.css marks only non-high names provisional, confirm surfaces
+    medium-confidence names for review, and greenfield
+    --starter=polish-default writes the default scale tokens.css
 
 The bridge/generation behavior harnesses (verify_bridge.py /
 verify_generation.py) remain the regression gate for the audit pipeline.
@@ -108,6 +113,29 @@ def verify(pkg, results, repo_root):
                   tokens_css.exists() and seed_json.exists() and len(data.get("map", [])) > 0,
                   f"clusters={len(data.get('map', []))}; seed out: {seed.stdout.strip()[:120]}")
 
+    # --- P2: semantic auto-naming on the seed chain ---------------------
+    p2_map = data.get("map", [])
+    results.check("seed: every map entry carries namingConfidence + suggestionBasis",
+                  bool(p2_map) and all(
+                      m.get("namingConfidence") in ("high", "medium", "low") and m.get("suggestionBasis")
+                      for m in p2_map),
+                  f"{len(p2_map)} entries checked")
+    high = [m for m in p2_map if m.get("namingConfidence") == "high"]
+    results.check("seed: demo fixture yields at least one high-confidence semantic name",
+                  bool(high),
+                  f"high={[m.get('chosenName') for m in high]}")
+    if high:
+        css_lines = tokens_css.read_text(encoding="utf-8").splitlines()
+        high_line = next(
+            (ln for m in high for ln in css_lines if ln.startswith("  " + m["chosenName"] + ":")), None)
+        med = [m for m in p2_map if m.get("namingConfidence") == "medium"]
+        med_line = next(
+            (ln for m in med for ln in css_lines if ln.startswith("  " + m["chosenName"] + ":")), None)
+        results.check("seed: tokens.css marks non-high names provisional, high names not",
+                      high_line is not None and "provisional" not in high_line
+                      and (med_line is None or "provisional" in med_line),
+                      f"high: {(high_line or '').strip()[:70]}")
+
     # --- P1: polish init chain (demo → init → confirm → re-audit) -------
     dir_init = work / "demo-init"
     dir_init.mkdir()
@@ -151,6 +179,11 @@ def verify(pkg, results, repo_root):
     results.check("init chain: confirm applies the seeded decisions",
                   p_confirm.returncode == 0 and "applied" in p_confirm.stdout,
                   (p_confirm.stdout.strip().splitlines() or ["no output"])[0][:100])
+    init_map = json.loads((dir_init / "tokens.seed.json").read_text(encoding="utf-8")).get("map", [])
+    has_medium = any(m.get("namingConfidence") == "medium" for m in init_map)
+    results.check("init chain: confirm surfaces medium-confidence names for review",
+                  ("medium-confidence" in p_confirm.stdout) if has_medium else True,
+                  f"medium entries={sum(1 for m in init_map if m.get('namingConfidence') == 'medium')}")
     p_check = run(cli + ["check", str(dir_init), "--summary"], cwd=work)
     results.check("init chain: re-audit is clean of literal clusters",
                   p_check.returncode == 0 and "literal-cluster" not in p_check.stdout,
@@ -189,6 +222,25 @@ def verify(pkg, results, repo_root):
                   p_agent2.returncode == 0
                   and (dir_agent2 / ".claude" / "skills" / "polish" / "SKILL.md").exists(),
                   "SKILL.md written by init")
+
+    # --- P2: greenfield --starter=polish-default writes the default system ---
+    dir_gf = work / "greenfield"
+    dir_gf.mkdir()
+    p_gf = run(cli + ["init", str(dir_gf), "--mode=greenfield",
+                      "--starter=polish-default", "--summary"], cwd=work)
+    gf_css = (dir_gf / "tokens.css").read_text(encoding="utf-8") \
+        if (dir_gf / "tokens.css").exists() else ""
+    results.check("init: greenfield --starter=polish-default writes the default scale tokens.css",
+                  p_gf.returncode == 0
+                  and "--space-2: 8px;" in gf_css and "--space-4: 16px;" in gf_css
+                  and "--radius-4: 8px;" in gf_css and "--font-size-2: 14px;" in gf_css,
+                  f"exit={p_gf.returncode}")
+    results.check("init: polish-default tokens.css ships the colour semantic layer (names only)",
+                  "--color-surface-card" in gf_css and "#ffffff" not in gf_css,
+                  "variant example + no colour values baked in")
+    results.check("init: greenfield result reports the polish-default starter",
+                  "polish-default" in p_gf.stdout,
+                  (p_gf.stdout.strip().splitlines() or ["no output"])[0][:100])
 
     # --- README first screens: promise + 30-second path ----------------
     for readme_name, label in [("README.md", "README.md"), ("README.zh-CN.md", "README.zh-CN.md")]:
@@ -233,11 +285,11 @@ def verify(pkg, results, repo_root):
 
     # --- version / CHANGELOG sync --------------------------------------
     version = pkg_json.get("version")
-    results.check("package version is 1.12.0 (P1 target)", version == "1.12.0", f"version={version}")
+    results.check("package version is 1.13.0 (P2 target)", version == "1.13.0", f"version={version}")
     changelog = (repo_root / "CHANGELOG.md").read_text(encoding="utf-8") \
         if (repo_root / "CHANGELOG.md").exists() else ""
-    results.check("CHANGELOG has a [1.12.0] entry", "## [1.12.0]" in changelog,
-                  "entry present" if "## [1.12.0]" in changelog else "entry missing")
+    results.check("CHANGELOG has a [1.13.0] entry", "## [1.13.0]" in changelog,
+                  "entry present" if "## [1.13.0]" in changelog else "entry missing")
 
     print(f"\nworkdir: {work}")
     return work

@@ -69,6 +69,10 @@ export interface LiteralCluster {
   count: number;
   files: Array<{ file: string; lines: number[] }>;
   suggestedName: string;
+  /** Confidence of suggestedName: 'high' | 'medium' | 'low' (P2). */
+  namingConfidence?: 'high' | 'medium' | 'low';
+  /** Human-readable derivation basis (P2). */
+  suggestionBasis?: string;
 }
 
 /**
@@ -89,6 +93,8 @@ export interface SeedResult {
   tokenCount: number;
   /** Number of detected literal clusters. */
   clusterCount: number;
+  /** Confidence distribution of the suggested names (P2). */
+  naming: { high: number; medium: number; low: number };
   /** Decisions derived from chosenName, ready for polish confirm. */
   decisions: Array<{ action: 'tokenize'; value: string; to: string }>;
 }
@@ -256,7 +262,10 @@ export interface InitResult {
   literalCount: number;
   rootTokenCount: number;
   clusterCount: number;
-  /** Bundled starter brand used for greenfield tokens.css, or null. */
+  /** Confidence distribution of seeded names in migrate mode, else null. */
+  naming: { high: number; medium: number; low: number } | null;
+  /** Bundled starter brand (or 'polish-default') used for greenfield
+   *  tokens.css, or null. */
   starter: string | null;
   writes: InitWrite[];
   backups: InitBackup[];
@@ -303,4 +312,52 @@ declare function agentInit(
   opts?: { platforms?: string[]; force?: boolean },
 ): Promise<AgentInitResult>;
 
-export { extract, audit, runPipeline, seed, vocab, starterVocab, instructions, preflight, createDemo, init, agentInit, agentRulePaths, renderAgentRule };
+// Default token system + semantic naming (v1.13.0).
+
+/** Semantic roles a colour name may carry. */
+export type NamingRole = 'surface' | 'text' | 'border';
+
+/** Confidence tier of an auto-derived token name. */
+export type NamingConfidence = 'high' | 'medium' | 'low';
+
+/** The polish-default system: roles, component words, property roles, scales. */
+export interface DefaultSystem {
+  roles: NamingRole[];
+  componentWords: string[];
+  propertyRole: Record<string, NamingRole>;
+  scales: Record<'space' | 'radius' | 'font-size', number[]>;
+}
+
+/** A name suggestion for one literal cluster. */
+export interface NameSuggestion {
+  /** Suggested token name; null for the ordinal fallback (filled by clusterLiterals). */
+  name: string | null;
+  confidence: NamingConfidence;
+  /** Human-readable derivation basis. */
+  basis: string;
+}
+
+/** The built-in default system (naming vocabulary + numeric scales). */
+export const DEFAULT_SYSTEM: DefaultSystem;
+
+/** Render the polish-default tokens.css draft. */
+declare function renderDefaultCss(): string;
+
+/** Map a px value onto its nearest default-scale step (1-based), or null. */
+declare function scaleStepOf(kind: string, value: string): number | null;
+
+/** Role a colour property implies, or null when the property is not colour. */
+declare function roleOfProperty(property: string): NamingRole | null;
+
+/**
+ * Suggest a semantic name for one literal cluster. High requires both a
+ * property signal and a selector signal; a single signal yields a
+ * provisional name; no signal (or a triggered guard) falls back to the
+ * ordinal, returned as name: null.
+ */
+declare function suggestName(
+  cluster: { value: string; normalized: string; kind: string; occurrences: Array<{ property: string; selector: string | null; value: string }> },
+  opts?: { existingNames?: Set<string> },
+): NameSuggestion;
+
+export { extract, audit, runPipeline, seed, vocab, starterVocab, instructions, preflight, createDemo, init, agentInit, agentRulePaths, renderAgentRule, renderDefaultCss, scaleStepOf, roleOfProperty, suggestName };

@@ -28,6 +28,7 @@ import { scan } from './scan.js';
 import { seed } from './seed.js';
 import { starterVocab } from './vocab.js';
 import { instructions } from './instructions.js';
+import { renderDefaultCss } from './defaults.js';
 import { upsertManagedSection } from './lib/managed.js';
 import { backupFile, atomicWriteFile } from './lib/safe-write.js';
 import { agentInit, agentRulePaths, AGENT_PLATFORMS } from './agent-rule.js';
@@ -37,6 +38,9 @@ export const INIT_MODES = ['auto', 'generate', 'migrate', 'greenfield'];
 const AGENTS_MD = 'AGENTS.md';
 const TOKENS_CSS = 'tokens.css';
 const SEED_JSON = 'tokens.seed.json';
+
+/** The built-in default system name (P2 design spec §2). */
+export const DEFAULT_STARTER = 'polish-default';
 
 /** Derive the init mode from scan() facts (spec §3.2). */
 export function detectMode(graph) {
@@ -48,8 +52,7 @@ export function detectMode(graph) {
 }
 
 /** Render the greenfield tokens.css. With a bundled starter brand the file
- *  is populated from that brand's tokens; the default is a scaffold (the
- *  full polish-default system lands in P2). */
+ *  is populated from that brand's tokens; the default is a scaffold. */
 function renderGreenfieldCss(starterTokens) {
   if (!starterTokens) {
     return [
@@ -145,10 +148,18 @@ export async function init(target, opts = {}) {
   // migrate: seed writes tokens.css + tokens.seed.json.
   let seedResult = null;
   let starterTokens = null;
+  let defaultCss = null;
+  let starterLabel = null;
   if (mode === 'migrate') {
     seedResult = seed(resolved, { force });
-  } else if (mode === 'greenfield' && opts.starter && opts.starter !== 'polish-default') {
-    starterTokens = starterVocab(opts.starter).tokens;
+  } else if (mode === 'greenfield' && opts.starter) {
+    if (opts.starter === DEFAULT_STARTER) {
+      defaultCss = renderDefaultCss();
+      starterLabel = DEFAULT_STARTER;
+    } else {
+      starterTokens = starterVocab(opts.starter).tokens;
+      starterLabel = opts.starter;
+    }
   }
 
   const backedUp = new Set();
@@ -160,7 +171,8 @@ export async function init(target, opts = {}) {
       writes.push({ file, rel: path.relative(resolved, file), backup: null });
     }
   } else if (mode === 'greenfield') {
-    await writeGenerated(resolved, TOKENS_CSS, renderGreenfieldCss(starterTokens), id, backedUp, backups, writes);
+    const css = defaultCss || renderGreenfieldCss(starterTokens);
+    await writeGenerated(resolved, TOKENS_CSS, css, id, backedUp, backups, writes);
   }
 
   const agentsPath = path.join(resolved, AGENTS_MD);
@@ -202,7 +214,8 @@ export async function init(target, opts = {}) {
     literalCount: (graph.summary && graph.summary.literals) || (graph.literals || []).length,
     rootTokenCount,
     clusterCount: seedResult ? seedResult.clusterCount : ((graph.summary && graph.summary.literals) || 0),
-    starter: starterTokens ? opts.starter : null,
+    naming: seedResult ? seedResult.naming : null,
+    starter: starterLabel,
     writes,
     backups,
     next

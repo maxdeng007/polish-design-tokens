@@ -7,6 +7,7 @@
 
 import { normalizeValue, isAlias, isKeyword } from './lib/parse.js';
 import { severityOf } from './findings.js';
+import { suggestName } from './naming.js';
 
 const STATE_CLASS_RE = /^(is|has)[-_]|(^|[-_])(active|selected|disabled|hover|focus|open|closed|full|tight|empty|loading|error|warn|ok|done|on|off|muted|dim)([-_]|$)/i;
 
@@ -44,12 +45,13 @@ function familyOf(name) {
 
 /**
  * Cluster literal occurrences by normalized value (spec §6.3).
- * Reports clusters with a total count >= 2. Suggested names are
- * `--{kind}-{ordinal}`: clusters of the same kind are sorted by normalized
- * value and numbered from 1, so ordinals are deterministic across runs.
+ * Reports clusters with a total count >= 2. Suggested names come from
+ * suggestName() (semantic when the confidence gate allows, ordinal
+ * --{kind}-{ordinal} otherwise); ordinals number every cluster of a kind
+ * in sorted order, so they stay deterministic and P1-identical.
  * Names are provisional — values are never baked into them.
  */
-function clusterLiterals(literals) {
+function clusterLiterals(literals, existingNames) {
   const byKey = new Map();
   for (const l of literals || []) {
     if (!l || !l.normalized) continue;
@@ -60,6 +62,8 @@ function clusterLiterals(literals) {
   }
   const clusters = [...byKey.values()].filter(c => c.occurrences.length >= 2);
   clusters.sort((a, b) => a.kind.localeCompare(b.kind) || a.normalized.localeCompare(b.normalized));
+  const existing = existingNames instanceof Set ? existingNames : new Set(existingNames || []);
+  const taken = new Set(existing);
   const byKind = new Map();
   for (const c of clusters) {
     const n = (byKind.get(c.kind) || 0) + 1;
@@ -73,7 +77,30 @@ function clusterLiterals(literals) {
     c.files = [...files.entries()]
       .sort((a, b) => a[0].localeCompare(b[0]))
       .map(([file, lines]) => ({ file, lines: [...new Set(lines)].sort((x, y) => x - y) }));
-    c.suggestedName = `--${c.kind}-${n}`;
+
+    // Semantic naming with a uniqueness guard: a candidate that collides
+    // with an existing token or an earlier cluster's assigned name demotes
+    // to the ordinal fallback (spec §3.4.3/§3.4.4). The ordinal itself must
+    // also skip taken names — two values can map onto the same scale step.
+    const candidate = suggestName(c, { existingNames: existing });
+    if (candidate.confidence === 'low' || taken.has(candidate.name)) {
+      let name = `--${c.kind}-${n}`;
+      let guard = 0;
+      while (taken.has(name) && guard++ < 1000) {
+        byKind.set(c.kind, byKind.get(c.kind) + 1);
+        name = `--${c.kind}-${byKind.get(c.kind)}`;
+      }
+      c.suggestedName = name;
+      c.namingConfidence = 'low';
+      c.suggestionBasis = candidate.basis
+        + (taken.has(candidate.name) ? `; name ${candidate.name} already assigned` : '');
+      taken.add(name);
+    } else {
+      c.suggestedName = candidate.name;
+      c.namingConfidence = candidate.confidence;
+      c.suggestionBasis = candidate.basis;
+      taken.add(candidate.name);
+    }
   }
   return clusters;
 }
@@ -387,18 +414,23 @@ function cross(graph, observation) {
   }
 
   /* -------------------------------------------------- literal clusters */
-  for (const c of clusterLiterals(graph.literals || [])) {
+  const rootNames = new Set(
+    (graph.declarations || []).filter(d => d.scope === 'root').map(d => d.name)
+  );
+  for (const c of clusterLiterals(graph.literals || [], rootNames)) {
     push({
       id: 'literal-cluster',
       severity: severityOf('literal-cluster'),
       title: `${c.count} uses of literal ${c.value}`,
-      detail: `${c.count} occurrences across ${c.files.length} file(s) — a token candidate. Suggested provisional name: ${c.suggestedName}.`,
+      detail: `${c.count} occurrences across ${c.files.length} file(s) — a token candidate. Suggested name: ${c.suggestedName} (confidence: ${c.namingConfidence}).`,
       evidence: [{
         value: c.value,
         normalized: c.normalized,
         count: c.count,
         files: c.files,
-        suggestedName: c.suggestedName
+        suggestedName: c.suggestedName,
+        namingConfidence: c.namingConfidence,
+        suggestionBasis: c.suggestionBasis
       }],
       suggestion: 'Run `polish seed` to generate a draft tokens.css, edit the names in tokens.seed.json, then run `polish confirm` to replace the literals with var() references.'
     });

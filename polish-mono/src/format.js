@@ -252,13 +252,19 @@ export function formatRollback(result) {
 /** Format a seed result (output of seed()) as a plain-language summary. */
 export function formatSeed(result) {
   const lines = [
-    `Seed complete — ${result.clusterCount} cluster(s), ${result.tokenCount} token(s).`,
+    `Seed complete — ${result.clusterCount} cluster(s), ${result.tokenCount} token(s).`
+  ];
+  if (result.naming) {
+    const n = result.naming;
+    lines.push(`  naming confidence — high: ${n.high}, medium: ${n.medium}, low: ${n.low}`);
+  }
+  lines.push(
     `  ${result.tokensCss}`,
     `  ${result.seedFile}`,
     '',
     `Edit names in ${path.basename(result.seedFile)}, then run:`,
     `  polish confirm ${path.basename(result.seedFile)} --target=${result.target}`
-  ];
+  );
   return lines.join('\n');
 }
 
@@ -286,7 +292,12 @@ export function formatInit(result) {
 
   if (result.mode === 'migrate') {
     lines.push(`  ${result.literalCount} literal(s) → ${result.clusterCount} candidate tokens in tokens.css`);
-    lines.push('  Names are inferred with confidence; review tokens.seed.json');
+    if (result.naming) {
+      const n = result.naming;
+      lines.push(`  Names inferred with confidence — high: ${n.high}, medium: ${n.medium}, low: ${n.low}; review tokens.seed.json`);
+    } else {
+      lines.push('  Names are inferred with confidence; review tokens.seed.json');
+    }
   } else if (result.mode === 'generate') {
     lines.push(`  ${result.rootTokenCount} root token(s) already present — contract written to AGENTS.md (managed section)`);
   } else {

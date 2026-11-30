@@ -8,6 +8,60 @@ new capabilities bump the minor version, fixes and polish bump the patch version
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-11-30
+
+### Added
+
+- **Default token system (`polish-default`)** — `src/defaults.js` ships the
+  naming vocabulary and numeric scales: three closed roles
+  (`surface` / `text` / `border`), a fixed component-word list,
+  property → role mapping (`color`→text, `background(-color)`→surface,
+  `border-color`→border), and deterministic px scales for space / radius /
+  font-size. Colour *values* are deliberately not defined — only the
+  semantic names ship.
+- **Semantic auto-naming in `seed`** — literal clusters now get semantic
+  names derived from three signals: the property (→ role), the selector
+  (→ variant), and the value (→ nearest scale step). Confidence tiers,
+  following a prefer-no-wrong-name policy:
+  - `high` — property **and** component-selector signal (e.g.
+    `--color-surface-card`); applied automatically, not provisional.
+  - `medium` — a single signal (e.g. `--color-text`, `--space-2`);
+    applied but surfaced by `polish confirm` for review before running.
+  - `low` — no signal or a triggered guard; falls back to the
+    `--{kind}-{ordinal}` name so no wrong semantic name ever enters the
+    system.
+  Four guards keep the vocabulary closed: word-list validation, role-conflict
+  demotion, name-uniqueness (later duplicates demote and their ordinal skips
+  taken names so `tokens.css` never gets two `--space-2`), and
+  demotion when the name is already declared in the project.
+- **`polish init --starter=polish-default`** — greenfield mode writes the
+  default system's scale `tokens.css` (`--space-2: 8px` …) plus the colour
+  semantic layer as names-only guidance, instead of an empty scaffold.
+- **Node API** — `DEFAULT_SYSTEM`, `renderDefaultCss()`, `scaleStepOf()`,
+  `roleOfProperty()`, and `suggestName()` exported from the package root
+  with bundled type declarations.
+
+### Changed
+
+- **`seed`'s `tokens.seed.json` map entries gain** `namingConfidence` and
+  `suggestionBasis` fields; `chosenName` remains the single authority for
+  `polish confirm`, and the existing structure is unchanged
+  (`seed → confirm → re-audit` stays backward compatible). `tokens.css`
+  draft comments mark non-high names as provisional.
+- **`polish confirm` prints a review note** listing medium-confidence
+  suggestions before applying, so single-signal names are never applied
+  silently.
+- **Literal extraction carries the selector** — literals from stylesheet
+  rules now record their selector, the input the semantic naming needs
+  (additive field, no consumer impact).
+
+### Notes
+
+- P1's migrate naming calibration is resolved: ordinal-only shells are
+  replaced by tiered semantic naming. Clusters with conflicting roles (a
+  value used as both background and text) still fall back to ordinals —
+  that is the guard working as designed.
+
 ## [1.12.0] - 2026-11-30
 
 ### Added

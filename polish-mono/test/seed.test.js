@@ -21,14 +21,18 @@ test('seed writes tokens.css and tokens.seed.json with derived decisions', () =>
   const result = seed(TMP);
   const seedJson = JSON.parse(fs.readFileSync(result.seedFile, 'utf8'));
   assert.equal(seedJson.values.length, 2);
-  assert.deepEqual(seedJson.map.map(m => m.chosenName), ['--color-1', '--space-1']);
+  // colour: property signal only (selectors a/b are not components) →
+  // medium role-only name; 8px maps onto the default space scale → medium.
+  assert.deepEqual(seedJson.map.map(m => m.chosenName), ['--color-text', '--space-2']);
   assert.equal(seedJson.decisions.length, 2);
   assert.deepEqual(seedJson.decisions, [
-    { action: 'tokenize', value: '#fff', to: '--color-1' },
-    { action: 'tokenize', value: '8px', to: '--space-1' }
+    { action: 'tokenize', value: '#fff', to: '--color-text' },
+    { action: 'tokenize', value: '8px', to: '--space-2' }
   ]);
+  assert.deepEqual(seedJson.map.map(m => m.namingConfidence), ['medium', 'medium']);
   assert.equal(result.tokenCount, 2);
   assert.equal(result.clusterCount, 2);
+  assert.deepEqual(result.naming, { high: 0, medium: 2, low: 0 });
   fs.rmSync(TMP, { recursive: true, force: true });
 });
 
@@ -37,8 +41,8 @@ test('seed tokens.css is a :root draft with provisional comments', () => {
   const result = seed(TMP);
   const css = fs.readFileSync(result.tokensCss, 'utf8');
   assert.match(css, /:root \{/);
-  assert.match(css, /--color-1: #fff; \/\* provisional — from literal #fff \(2× in 1 file\) \*\//);
-  assert.match(css, /--space-1: 8px; \/\* provisional — from literal 8px \(2× in 1 file\) \*\//);
+  assert.match(css, /--color-text: #fff; \/\* provisional — from literal #fff \(2× in 1 file\); naming medium \*\//);
+  assert.match(css, /--space-2: 8px; \/\* provisional — from literal 8px \(2× in 1 file\); naming medium \*\//);
   fs.rmSync(TMP, { recursive: true, force: true });
 });
 
@@ -83,5 +87,37 @@ test('seed on a token-less project writes no decisions', () => {
   assert.equal(result.tokenCount, 0);
   const seedJson = JSON.parse(fs.readFileSync(result.seedFile, 'utf8'));
   assert.deepEqual(seedJson.decisions, []);
+  fs.rmSync(TMP, { recursive: true, force: true });
+});
+
+test('seed: property + component selector yields a high-confidence name that confirm applies', async () => {
+  const target = path.join(TMP, 'high');
+  fs.mkdirSync(target, { recursive: true });
+  fs.writeFileSync(
+    path.join(target, 'a.css'),
+    '.card { background-color: #fff; }\n.card { background-color: #fff; }\n',
+    'utf8'
+  );
+  const result = seed(target);
+  const seedJson = JSON.parse(fs.readFileSync(result.seedFile, 'utf8'));
+  // Two signals: background-color → surface, selector .card → variant card.
+  assert.deepEqual(seedJson.map.map(m => m.chosenName), ['--color-surface-card']);
+  assert.deepEqual(seedJson.map.map(m => m.namingConfidence), ['high']);
+  assert.deepEqual(result.naming, { high: 1, medium: 0, low: 0 });
+
+  const { confirm: resolveDecisions } = await import('../src/confirm.js');
+  const { apply } = await import('../src/apply.js');
+  const { scan } = await import('../src/scan.js');
+  const decisions = seedJson.map.map(m => ({ action: 'tokenize', value: m.value, to: m.chosenName }));
+  const resolved = resolveDecisions(decisions, scan(target), target);
+  assert.equal(resolved.unmatched.length, 0);
+  const applied = await apply(resolved.patches, target);
+  assert.equal(applied.failed.length, 0);
+  const css = fs.readFileSync(path.join(target, 'a.css'), 'utf8');
+  assert.match(css, /background-color: var\(--color-surface-card\)/);
+  assert.equal(css.match(/var\(--color-surface-card\)/g).length, 2);
+  const tokensCss = fs.readFileSync(result.tokensCss, 'utf8');
+  assert.match(tokensCss, /--color-surface-card: #fff; \/\* from literal #fff \(2× in 1 file\); naming high \*\//);
+  assert.doesNotMatch(tokensCss, /--color-surface-card: #fff; \/\* provisional/);
   fs.rmSync(TMP, { recursive: true, force: true });
 });

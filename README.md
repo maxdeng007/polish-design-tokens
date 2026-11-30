@@ -221,6 +221,15 @@ polish apply <patches.json> [--target=dir] [--summary]    # Apply patches (creat
 polish rollback <backups.json> [--target=dir] [--summary]  # Restore files from an apply run backup manifest
 polish confirm <decisions.json> [--target=dir] [--summary]  # Apply designer-confirmed judgmental decisions
 polish seed  <target> [--output=dir] [--force] [--summary]   # Generate a draft tokens.css + tokens.seed.json from literal clusters
+polish demo  [--target=dir]                                # Generate a reproducible sample AI-generated project
+polish init  [target] [--mode=auto|generate|migrate|greenfield] [--starter=brand]
+              [--agent=claude|cursor|windsurf|none] [--force]
+              # One-command onboarding: detect the mode, write the token contract
+polish agent init [--claude] [--cursor] [--windsurf] [--target=dir] [--force]
+              # Write agent rule files for Claude Code / Cursor / Windsurf
+polish vocab <target|--starter=brand> [--summary]     # Read root tokens (or a brand starter) as a vocab
+polish instructions [<target>]                          # Print the token contract instructions text
+polish preflight <file> [--vocab=dir] [--summary]      # Read-only check of a file against a vocab (exit 1 if drift)
 polish doctor [--install] [--summary]      # Check optional deps; --install auto-installs missing ones
 polish explain <finding-type>              # Explain what a finding type means and how to fix it
 polish mcp                       # Start MCP server (JSON-RPC over stdin/stdout)
@@ -411,6 +420,18 @@ const result = await apply(patches, './my-project');
 | `apply` | `(patches: Patch[], target?: string) → Promise<ApplyResult>` | Apply patches with backup protection (target defaults to cwd) |
 | `confirm` | `(decisions: Decision[], graph: DeclarationGraph) → { patches: Patch[], unmatched: Array<{ decision: Decision; reason: string }> }` | Resolve designer-confirmed decisions into patches |
 | `seed` | `(target: string, opts?: { output?: string, force?: boolean }) → SeedResult` | Generate a draft token system (tokens.css + tokens.seed.json) from literal clusters |
+| `init` | `(target: string, opts?: { mode?, starter?, agent?, force? }) → Promise<InitResult>` | One-command onboarding: detect the mode and write the token contract |
+| `agentInit` | `(target: string, opts?: { platforms?, force? }) → Promise<AgentInitResult>` | Write agent rule files for Claude Code / Cursor / Windsurf |
+| `vocab` | `(target: string) → Vocab` | Read root tokens from a directory or .css file as a structured vocab |
+| `starterVocab` | `(brand: string) → Vocab` | Build a starter vocab from a bundled brand reference set |
+| `instructions` | `(opts?: { target?: string }) → string` | Generate the design token contract text |
+| `preflight` | `(opts: { code, lang, vocab? }) → PreflightResult` | Read-only generation-time literal check on code text |
+| `createDemo` | `(opts?: { target?: string }) → DemoResult` | Write the reproducible sample AI-generated project |
+| `DEFAULT_SYSTEM` | `DefaultSystem` | The built-in default system (naming vocabulary + numeric scales) |
+| `renderDefaultCss` | `() → string` | Render the polish-default tokens.css draft |
+| `scaleStepOf` | `(kind: string, value: string) → number | null` | Map a px value onto its nearest default-scale step (1-based) |
+| `roleOfProperty` | `(property: string) → NamingRole | null` | Role a colour property implies, or null |
+| `suggestName` | `(cluster, opts?: { existingNames?: Set<string> }) → NameSuggestion` | Suggest a semantic name (or `null` fallback) for one literal cluster |
 | `generateReport` | `(report: AuditReport) → string` | Generate a self-contained interactive HTML report |
 | `runWizard` | `(opts?: WizardOptions) → Promise<WizardResult>` | Interactive guided pipeline with confirmation prompts |
 
@@ -484,6 +505,24 @@ Projects with no existing token system can still adopt polish. `literal-cluster`
 3. Run `polish confirm tokens.seed.json --target=<target>` to replace the literals with `var()` references.
 
 Backups and rollback apply as usual — every `confirm` run is backed up before it writes, and a failed run is rolled back.
+
+**Semantic auto-naming.** `seed` derives a suggested name for every literal cluster from three signals: the property (`color` → text, `background` → surface, `border-color` → border), the selector (component words like `.card` / `.btn` → variant), and the value (px values → nearest default scale step). Names are tiered by confidence, following a prefer-no-wrong-name policy:
+
+| Tier | When | Example | Applied |
+|------|------|---------|---------|
+| `high` | Property **and** component-selector signal | `--color-surface-card`, `--space-2` | Yes — adopted automatically |
+| `medium` | A single signal | `--color-text`, `--radius-4` | Yes, but `polish confirm` prints the suggestions for review first |
+| `low` | No signal, or a triggered guard | `--color-1`, `--space-3` | Yes — falls back to the ordinal name |
+
+Four guards keep wrong names out: the role/variant words must come from the built-in vocabulary, conflicting roles (a value used as both background and text) demotes to an ordinal, a name already taken by an earlier cluster or a declared root token demotes the later one, and scale collisions skip taken names so `tokens.css` never gets two `--space-2` declarations. `tokens.css` marks non-high names `provisional`; each `tokens.seed.json` map entry carries `namingConfidence` and `suggestionBasis`, and `chosenName` stays the single authority for `confirm`.
+
+**Greenfield projects** can start from the built-in default system instead of an empty scaffold:
+
+```bash
+polish init . --mode=greenfield --starter=polish-default
+```
+
+This writes `tokens.css` with the default scale steps (`--space-2: 8px`, `--radius-4: 8px`, `--font-size-2: 14px`, …) plus the colour semantic layer as names-only guidance — colour values are deliberately left to you. Or run `polish init .` with no options and let it auto-detect: `generate` (tokens exist), `migrate` (literals exist → seeds a draft), or `greenfield`.
 
 ## Troubleshooting
 

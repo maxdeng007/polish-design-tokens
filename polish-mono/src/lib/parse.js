@@ -448,7 +448,9 @@ function parseCss(text, file) {
     if (!m) {
       const std = /^([a-zA-Z][a-zA-Z0-9-]*)\s*:\s*([\s\S]*)$/.exec(raw);
       if (std) {
-        literals.push(...extractLiterals(std[1], std[2], { file, line: bufLine }));
+        literals.push(...extractLiterals(std[1], std[2], {
+          file, line: bufLine, selector: current().selector
+        }));
       }
       return;
     }
@@ -934,6 +936,7 @@ function extractLiterals(prop, value, ctx) {
         normalized: normalizeValue(component),
         kind,
         property: prop,
+        selector: ctx.selector || null,
         file: ctx.file,
         line: ctx.line
       });

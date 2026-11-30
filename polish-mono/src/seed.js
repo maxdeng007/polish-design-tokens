@@ -26,7 +26,10 @@ function renderTokensCss(values, map) {
     const name = entry.chosenName;
     const files = v.files.length;
     const where = `${v.count}× in ${files} file${files === 1 ? '' : 's'}`;
-    lines.push(`  ${name}: ${v.value}; /* provisional — from literal ${v.value} (${where}) */`);
+    // Only non-high names are provisional (spec §3.3) — high names are
+    // derived from both signals and are adopted as-is.
+    const prefix = entry.namingConfidence === 'high' ? '' : 'provisional — ';
+    lines.push(`  ${name}: ${v.value}; /* ${prefix}from literal ${v.value} (${where}); naming ${entry.namingConfidence} */`);
   }
   lines.push('}');
   return lines.join('\n') + '\n';
@@ -41,7 +44,10 @@ function renderTokensCss(values, map) {
 export function seed(target, opts = {}) {
   const outDir = path.resolve(opts.output || target);
   const graph = scan(target);
-  const clusters = clusterLiterals(graph.literals || []);
+  const rootNames = new Set(
+    (graph.declarations || []).filter(d => d.scope === 'root').map(d => d.name)
+  );
+  const clusters = clusterLiterals(graph.literals || [], rootNames);
 
   const values = clusters.map(c => ({
     value: c.value,
@@ -53,9 +59,16 @@ export function seed(target, opts = {}) {
   const map = clusters.map(c => ({
     value: c.value,
     chosenName: c.suggestedName,
-    provisional: true
+    provisional: c.namingConfidence !== 'high',
+    namingConfidence: c.namingConfidence,
+    suggestionBasis: c.suggestionBasis
   }));
   const decisions = map.map(m => ({ action: 'tokenize', value: m.value, to: m.chosenName }));
+  const naming = {
+    high: map.filter(m => m.namingConfidence === 'high').length,
+    medium: map.filter(m => m.namingConfidence === 'medium').length,
+    low: map.filter(m => m.namingConfidence === 'low').length
+  };
 
   const tokensCssPath = path.join(outDir, TOKENS_CSS);
   const seedPath = path.join(outDir, SEED_JSON);
@@ -86,6 +99,7 @@ export function seed(target, opts = {}) {
     outputFiles: [tokensCssPath, seedPath],
     tokenCount: map.length,
     clusterCount: clusters.length,
+    naming,
     decisions
   };
 }

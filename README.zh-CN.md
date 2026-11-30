@@ -221,6 +221,15 @@ polish apply <patches.json> [--target=dir] [--summary]    # 应用补丁（创�
 polish rollback <backups.json> [--target=dir] [--summary]  # 从 apply 运行的备份清单恢复文件
 polish confirm <decisions.json> [--target=dir] [--summary]  # 应用设计师确认的判断性决策
 polish seed  <target> [--output=dir] [--force] [--summary]   # 从字面簇生成草稿 tokens.css + tokens.seed.json
+polish demo  [--target=dir]                                # 生成可复现的示例 AI 生成项目
+polish init  [target] [--mode=auto|generate|migrate|greenfield] [--starter=brand]
+              [--agent=claude|cursor|windsurf|none] [--force]
+              # 一键上手：自动识别模式，写入令牌契约
+polish agent init [--claude] [--cursor] [--windsurf] [--target=dir] [--force]
+              # 为 Claude Code / Cursor / Windsurf 写入代理规则文件
+polish vocab <target|--starter=brand> [--summary]     # 读取根令牌（或品牌起点）为词表
+polish instructions [<target>]                          # 输出令牌契约说明文本
+polish preflight <file> [--vocab=dir] [--summary]      # 对照词表对文件做只读检查（有漂移则退出码 1）
 polish doctor [--install] [--summary]      # 检查可选依赖；--install 自动安装缺失项
 polish explain <finding-type>              # 解释某类发现的含义与修复方法
 polish mcp                     # 启动 MCP 服务器（stdin/stdout 上的 JSON-RPC）
@@ -411,6 +420,18 @@ const result = await apply(patches, './my-project');
 | `apply` | `(patches: Patch[], target?: string) → Promise<ApplyResult>` | 带备份保护应用补丁（target 默认为 cwd） |
 | `confirm` | `(decisions: Decision[], graph: DeclarationGraph) → { patches: Patch[], unmatched: Array<{ decision: Decision; reason: string }> }` | 将设计师确认的决策解析为补丁 |
 | `seed` | `(target: string, opts?: { output?: string, force?: boolean }) → SeedResult` | 从字面簇生成草稿令牌系统（tokens.css + tokens.seed.json） |
+| `init` | `(target: string, opts?: { mode?, starter?, agent?, force? }) → Promise<InitResult>` | 一键上手：识别模式并写入令牌契约 |
+| `agentInit` | `(target: string, opts?: { platforms?, force? }) → Promise<AgentInitResult>` | 为 Claude Code / Cursor / Windsurf 写入代理规则文件 |
+| `vocab` | `(target: string) → Vocab` | 从目录或 .css 文件读取根令牌为结构化词表 |
+| `starterVocab` | `(brand: string) → Vocab` | 从内置品牌参考集构建起点词表 |
+| `instructions` | `(opts?: { target?: string }) → string` | 生成设计令牌契约文本 |
+| `preflight` | `(opts: { code, lang, vocab? }) → PreflightResult` | 对代码文本做生成期的只读字面值检查 |
+| `createDemo` | `(opts?: { target?: string }) → DemoResult` | 写入可复现的示例 AI 生成项目 |
+| `DEFAULT_SYSTEM` | `DefaultSystem` | 内置默认体系（命名词表 + 数值刻度） |
+| `renderDefaultCss` | `() → string` | 渲染 polish-default 的 tokens.css 草稿 |
+| `scaleStepOf` | `(kind: string, value: string) → number | null` | 将 px 值映射到最近的默认刻度步进（从 1 开始） |
+| `roleOfProperty` | `(property: string) → NamingRole | null` | 颜色属性对应的语义角色，无则返回 null |
+| `suggestName` | `(cluster, opts?: { existingNames?: Set<string> }) → NameSuggestion` | 为单个字面簇建议语义名（或返回 `null` 回退） |
 | `generateReport` | `(report: AuditReport) → string` | 生成自包含的交互式 HTML 报告 |
 | `runWizard` | `(opts?: WizardOptions) → Promise<WizardResult>` | 交互式引导流水线，带确认提示 |
 
@@ -484,6 +505,24 @@ polish 扫描以下文件类型。每种类型均解析 CSS 自定义属性声�
 3. 运行 `polish confirm tokens.seed.json --target=<target>`，将字面值替换为 `var()` 引用。
 
 备份与回滚照常生效——每次 `confirm` 运行在写入前都会备份，运行失败时会自动回滚。
+
+**语义化自动命名。** `seed` 会从三个信号为每个字面簇推导建议名称：属性（`color` → text、`background` → surface、`border-color` → border）、选择器（`.card` / `.btn` 等组件词 → 变体）、以及值（px 值 → 默认刻度最近的步进）。名称按置信度分档，遵循"宁缺毋滥"原则：
+
+| 档位 | 触发条件 | 示例 | 应用方式 |
+|------|----------|------|----------|
+| `high` | 属性 **与** 组件选择器双信号 | `--color-surface-card`、`--space-2` | 直接采用，非临时名 |
+| `medium` | 仅单一信号 | `--color-text`、`--radius-4` | 应用，但 `polish confirm` 会先打印建议供复核 |
+| `low` | 无信号或触发防护 | `--color-1`、`--space-3` | 回退为序号名 |
+
+四道防护确保错误语义名不会进入系统：role/variant 词必须在内置词表内；角色冲突（同一值既作背景又作文本）降级为序号名；名称已被更早的簇或已声明的根令牌占用时，后到者降级；刻度撞名时跳过已占用名，`tokens.css` 中绝不会出现两个 `--space-2` 声明。`tokens.css` 会为非 high 名称标注 `provisional`；每个 `tokens.seed.json` 映射条目携带 `namingConfidence` 与 `suggestionBasis`，`chosenName` 仍是 `confirm` 的唯一权威。
+
+**从零开始的项目**可以从内置默认体系起步，而非空脚手架：
+
+```bash
+polish init . --mode=greenfield --starter=polish-default
+```
+
+这会写入带默认刻度的 `tokens.css`（`--space-2: 8px`、`--radius-4: 8px`、`--font-size-2: 14px`……）以及仅含名称的颜色语义层指引——颜色取值刻意留给你自己决定。也可以不带参数直接运行 `polish init .`，自动识别模式：`generate`（已有令牌）、`migrate`（存在字面值 → 生成草稿）、`greenfield`。
 
 ## 故障排查
 

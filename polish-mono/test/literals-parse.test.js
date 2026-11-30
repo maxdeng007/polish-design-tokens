@@ -7,7 +7,7 @@ test('parseCss: whitelisted property collects scalar literal', () => {
   assert.equal(r.literals.length, 1);
   assert.deepEqual(r.literals[0], {
     value: '#fff', normalized: '#ffffff', kind: 'color',
-    property: 'color', file: 'a.css', line: 1
+    property: 'color', selector: 'a', file: 'a.css', line: 1
   });
 });
 

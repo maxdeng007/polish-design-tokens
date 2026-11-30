@@ -21,8 +21,10 @@ import { preflight } from './preflight.js';
 import { createDemo } from './demo.js';
 import { init, INIT_MODES } from './init.js';
 import { agentInit, agentRulePaths, renderAgentRule, AGENT_PLATFORMS } from './agent-rule.js';
+import { DEFAULT_SYSTEM, renderDefaultCss, scaleStepOf, roleOfProperty } from './defaults.js';
+import { suggestName } from './naming.js';
 
-export { plan, PRIORITY_ORDER, MECHANICAL_IDS, JUDGMENTAL_IDS, generateDiffs, confirm, apply, rollback, measure, runWizard, generateReport, seed, vocab, starterVocab, instructions, preflight, createDemo, init, INIT_MODES, agentInit, agentRulePaths, renderAgentRule, AGENT_PLATFORMS };
+export { plan, PRIORITY_ORDER, MECHANICAL_IDS, JUDGMENTAL_IDS, generateDiffs, confirm, apply, rollback, measure, runWizard, generateReport, seed, vocab, starterVocab, instructions, preflight, createDemo, init, INIT_MODES, agentInit, agentRulePaths, renderAgentRule, AGENT_PLATFORMS, DEFAULT_SYSTEM, renderDefaultCss, scaleStepOf, roleOfProperty, suggestName };
 
 /**
  * Extract tokens from a directory.

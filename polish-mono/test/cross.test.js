@@ -158,7 +158,9 @@ test('cross reports literal-cluster for values used 2+ times', () => {
   assert.equal(f.evidence[0].count, 2);
   assert.equal(f.evidence[0].files.length, 1);
   assert.deepEqual(f.evidence[0].files[0], { file: 'a.css', lines: [1, 2] });
-  assert.match(f.evidence[0].suggestedName, /^--color-\d+$/);
+  assert.match(f.evidence[0].suggestedName, /^--color-text$/);
+  assert.equal(f.evidence[0].namingConfidence, 'medium');
+  assert.match(f.evidence[0].suggestionBasis, /property=color→text/);
   fs.rmSync(TMP_DIR, { recursive: true, force: true });
 });
 
@@ -187,7 +189,7 @@ test('cross does not normalize named colors into one cluster', () => {
   fs.rmSync(TMP_DIR, { recursive: true, force: true });
 });
 
-test('cross suggested names are deterministic ordinals per kind', () => {
+test('cross suggested names are semantic with deterministic ordinal fallback', () => {
   fs.mkdirSync(TMP_DIR, { recursive: true });
   fs.writeFileSync(
     path.join(TMP_DIR, 'a.css'),
@@ -200,11 +202,18 @@ test('cross suggested names are deterministic ordinals per kind', () => {
     'utf8'
   );
   const report = cross(scan(TMP_DIR));
-  const names = report.findings
+  const clusters = report.findings
     .filter(f => f.id === 'literal-cluster')
-    .map(f => f.evidence[0].suggestedName)
-    .sort();
-  assert.deepEqual(names, ['--color-1', '--color-2', '--color-3', '--space-1', '--space-2']);
+    .map(f => f.evidence[0]);
+  const names = clusters.map(c => c.suggestedName).sort();
+  // #111 → --color-text (medium: property signal only). #222/#333 collide
+  // on that name → ordinal fallback, numbered over all colour clusters.
+  // 8px/16px map onto default-scale steps (no component selector → medium).
+  assert.deepEqual(names, ['--color-2', '--color-3', '--color-text', '--space-2', '--space-4']);
+  const byValue = new Map(clusters.map(c => [c.value, c]));
+  assert.equal(byValue.get('#111').namingConfidence, 'medium');
+  assert.equal(byValue.get('#222').namingConfidence, 'low');
+  assert.equal(byValue.get('8px').namingConfidence, 'medium');
   fs.rmSync(TMP_DIR, { recursive: true, force: true });
 });
 

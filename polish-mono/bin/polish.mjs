@@ -282,6 +282,18 @@ async function main() {
             : [])
         ]
       : data.decisions || data;
+    // Medium-confidence names are semantic guesses from a single signal —
+    // surface them for review before the run applies anything (spec §3.3).
+    if (Array.isArray(data.map)) {
+      const medium = data.map.filter(m => m.namingConfidence === 'medium');
+      if (medium.length) {
+        console.log(`Note: ${medium.length} suggestion(s) carry medium-confidence names — review map[].chosenName before applying:`);
+        for (const m of medium.slice(0, 5)) {
+          console.log(`  - ${m.value} → ${m.chosenName} (${m.suggestionBasis})`);
+        }
+        if (medium.length > 5) console.log(`  … and ${medium.length - 5} more`);
+      }
+    }
     const target = resolve(targetFlag || process.cwd());
     const graph = scan(target);
     let patches;
