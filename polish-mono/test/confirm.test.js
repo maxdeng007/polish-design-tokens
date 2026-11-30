@@ -480,3 +480,70 @@ test('tokenize patches roll back when a later file fails', async () => {
   assert.match(css, /color: #fff;/, 'aborted run must not touch a.css');
   cleanup();
 });
+
+test('confirm anchors setProperty calls on the same line as object literals', async () => {
+  const dir = makeProject(':root {\n  --space-6: 24px;\n  --font-size-6: 24px;\n}\n', {
+    'a.js': "const s = { padding: '24px', fontSize: '24px' }; el.style.setProperty('padding', '24px'); el.style.setProperty('font-size', '24px');\n"
+  });
+  const graph = scan(dir);
+  const { patches, unmatched } = confirm(
+    [
+      { action: 'tokenize', value: '24px', kind: 'space', to: '--space-6' },
+      { action: 'tokenize', value: '24px', kind: 'font-size', to: '--font-size-6' }
+    ],
+    graph,
+    dir
+  );
+  assert.equal(unmatched.length, 0);
+  assert.equal(patches.filter(p => p.type === 'replace').length, 1, 'same line composes ONE replace patch');
+  const result = await apply(patches, dir);
+  assert.equal(result.status, 'applied');
+  const js = fs.readFileSync(path.join(dir, 'a.js'), 'utf8');
+  assert.equal(
+    js,
+    "const s = { padding: 'var(--space-6)', fontSize: 'var(--font-size-6)' }; el.style.setProperty('padding', 'var(--space-6)'); el.style.setProperty('font-size', 'var(--font-size-6)');\n"
+  );
+  cleanup();
+});
+
+test('confirm anchors setProperty-only lines', async () => {
+  const dir = makeProject(':root {\n  --space-6: 24px;\n  --font-size-6: 24px;\n}\n', {
+    'a.js': "el.style.setProperty('padding', '24px'); el.style.setProperty('font-size', '24px');\n"
+  });
+  const graph = scan(dir);
+  const { patches, unmatched } = confirm(
+    [
+      { action: 'tokenize', value: '24px', kind: 'space', to: '--space-6' },
+      { action: 'tokenize', value: '24px', kind: 'font-size', to: '--font-size-6' }
+    ],
+    graph,
+    dir
+  );
+  assert.equal(unmatched.length, 0);
+  const result = await apply(patches, dir);
+  assert.equal(result.status, 'applied');
+  const js = fs.readFileSync(path.join(dir, 'a.js'), 'utf8');
+  assert.equal(
+    js,
+    "el.style.setProperty('padding', 'var(--space-6)'); el.style.setProperty('font-size', 'var(--font-size-6)');\n"
+  );
+  cleanup();
+});
+
+test('confirm anchors setProperty with double-quoted arguments', async () => {
+  const dir = makeProject(':root {\n  --space-6: 24px;\n}\n', {
+    'a.js': 'el.style.setProperty("padding", "24px");\n'
+  });
+  const graph = scan(dir);
+  const { patches, unmatched } = confirm(
+    [{ action: 'tokenize', value: '24px', kind: 'space', to: '--space-6' }],
+    graph,
+    dir
+  );
+  assert.equal(unmatched.length, 0);
+  const result = await apply(patches, dir);
+  assert.equal(result.status, 'applied');
+  const js = fs.readFileSync(path.join(dir, 'a.js'), 'utf8');
+  assert.equal(js, 'el.style.setProperty("padding", "var(--space-6)");\n');
+  cleanup();
+});

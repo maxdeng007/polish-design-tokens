@@ -87,18 +87,26 @@ function escapeRegex(s) {
 }
 
 /**
- * Property anchors for positional tokenize substitution: every LITERAL_PROPS
- * property in kebab and camelCase spelling (JS style objects), longest
- * first so `background-color` wins over `background`, case-insensitive.
+ * Property spellings for anchor matching: every LITERAL_PROPS property in
+ * kebab and camelCase spelling (JS style objects), longest first so
+ * `background-color` wins over `background`.
+ */
+const PROP_ALT = [...LITERAL_PROPS.keys()]
+  .flatMap(p => [p, p.replace(/-([a-z])/g, (_, c) => c.toUpperCase())])
+  .sort((a, b) => b.length - a.length)
+  .map(escapeRegex)
+  .join('|');
+
+/**
+ * Property anchors for positional tokenize substitution. Both forms feed
+ * literals into the graph, so both need an anchor: a `prop: value`
+ * declaration (CSS, JS style objects) captured in group 1, or a
+ * `setProperty('prop', value)` call captured in group 3. The setProperty
+ * branch ends right after the value argument's opening quote (group 4).
  */
 const ANCHOR_RE = new RegExp(
-  '(?<![\\w-])(' +
-    [...LITERAL_PROPS.keys()]
-      .flatMap(p => [p, p.replace(/-([a-z])/g, (_, c) => c.toUpperCase())])
-      .sort((a, b) => b.length - a.length)
-      .map(escapeRegex)
-      .join('|') +
-    ')\\s*:',
+  '(?:(?<![\\w-])(' + PROP_ALT + ')\\s*:' +
+    '|setProperty\\s*\\(\\s*(["\'])(' + PROP_ALT + ')\\2\\s*,\\s*(["\']))',
   'gi'
 );
 
@@ -291,11 +299,14 @@ export function confirm(decisions, graph, target = process.cwd()) {
     // their own tokens. Legacy kind-less decisions keep value-only
     // behaviour: they claim every occurrence no kinded sub claimed first.
     const anchors = [...before.matchAll(ANCHOR_RE)].map(m => {
+      const propText = m[1] || m[3];
       let segStart = m.index + m[0].length;
-      while (segStart < before.length && /\s/.test(before[segStart])) segStart++;
+      if (m[1]) {
+        while (segStart < before.length && /\s/.test(before[segStart])) segStart++;
+      }
       let segEnd = segStart;
       while (segEnd < before.length && !/[;,}\)\]]/.test(before[segEnd])) segEnd++;
-      return { segStart, segEnd, kind: LITERAL_PROPS.get(normalizeProp(m[1])) };
+      return { segStart, segEnd, kind: LITERAL_PROPS.get(normalizeProp(propText)) };
     });
     const claimed = new Set();
     const targets = [];

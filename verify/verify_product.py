@@ -226,6 +226,29 @@ def verify(pkg, results, repo_root):
                   f"exit={p_sl_init.returncode}/{p_sl_confirm.returncode}; "
                   f"css={sl_css.strip()[:90]}")
 
+    # --- v1.13.3: setProperty literals get an anchor too ----------------
+    # v1.13.2 anchored only `prop:` declarations, so a setProperty('padding',
+    # '24px') value matched no anchor and the whole decision went unmatched.
+    # Both forms must tokenize, on their own line and mixed with style objects.
+    dir_sp = work / "setproperty"
+    dir_sp.mkdir()
+    (dir_sp / "a.js").write_text(
+        "const s = { padding: '24px', fontSize: '24px' };\n"
+        "el.style.setProperty('padding', '24px'); el.style.setProperty('font-size', '24px');\n",
+        encoding="utf-8")
+    p_sp_init = run(cli + ["init", str(dir_sp), "--summary"], cwd=work)
+    p_sp_confirm = run(cli + ["confirm", str(dir_sp / "tokens.seed.json"),
+                              f"--target={dir_sp}", "--summary"], cwd=work)
+    sp_js = (dir_sp / "a.js").read_text(encoding="utf-8")
+    results.check("E2E: setProperty literals are tokenized (no unmatched)",
+                  p_sp_init.returncode == 0 and p_sp_confirm.returncode == 0
+                  and "padding: 'var(--space-" in sp_js
+                  and "fontSize: 'var(--font-size-" in sp_js
+                  and "setProperty('padding', 'var(--space-" in sp_js
+                  and "setProperty('font-size', 'var(--font-size-" in sp_js
+                  and "'24px'" not in sp_js,
+                  f"exit={p_sp_init.returncode}/{p_sp_confirm.returncode}; js={sp_js.strip()[:90]}")
+
     # --- P1: polish agent init — three platforms, one contract --------
     dir_agent = work / "agent-rules"
     dir_agent.mkdir()
@@ -322,11 +345,11 @@ def verify(pkg, results, repo_root):
 
     # --- version / CHANGELOG sync --------------------------------------
     version = pkg_json.get("version")
-    results.check("package version is 1.13.2 (v1.13.2 target)", version == "1.13.2", f"version={version}")
+    results.check("package version is 1.13.3 (v1.13.3 target)", version == "1.13.3", f"version={version}")
     changelog = (repo_root / "CHANGELOG.md").read_text(encoding="utf-8") \
         if (repo_root / "CHANGELOG.md").exists() else ""
-    results.check("CHANGELOG has a [1.13.2] entry", "## [1.13.2]" in changelog,
-                  "entry present" if "## [1.13.2]" in changelog else "entry missing")
+    results.check("CHANGELOG has a [1.13.3] entry", "## [1.13.3]" in changelog,
+                  "entry present" if "## [1.13.3]" in changelog else "entry missing")
 
     print(f"\nworkdir: {work}")
     return work

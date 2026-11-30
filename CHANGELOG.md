@@ -8,6 +8,21 @@ new capabilities bump the minor version, fixes and polish bump the patch version
 
 ## [Unreleased]
 
+## [1.13.3] - 2026-11-30
+
+### Fixed
+
+- **`setProperty()` literals are tokenized again** — the v1.13.2 positional
+  substitution anchored only `prop: value` declarations, so a literal
+  collected from `el.style.setProperty('padding', '24px')` matched no anchor,
+  the substitution was skipped, and `polish confirm` reported the whole
+  decision as unmatched (non-zero exit, nothing applied). Anchor matching now
+  recognizes both forms: `prop: value` declarations and `setProperty('prop',
+  value)` calls, including double-quoted arguments and mixed quotes.
+  setProperty values on their own lines and on the same line as style
+  objects both substitute positionally, one merged patch per line, with the
+  same backup/apply guarantees as before.
+
 ## [1.13.2] - 2026-11-30
 
 ### Fixed
