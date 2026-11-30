@@ -4,7 +4,7 @@
  * Extract · Critique · Apply
  */
 
-import { resolve, join } from 'path';
+import { resolve, join, extname } from 'path';
 import { readFileSync, existsSync, writeFileSync } from 'fs';
 import { scan } from '../src/scan.js';
 import { cross } from '../src/cross.js';
@@ -14,6 +14,9 @@ import { confirm as resolveDecisions } from '../src/confirm.js';
 import { apply } from '../src/apply.js';
 import { rollback } from '../src/rollback.js';
 import { seed as runSeed } from '../src/seed.js';
+import { vocab, starterVocab } from '../src/vocab.js';
+import { instructions } from '../src/instructions.js';
+import { preflight } from '../src/preflight.js';
 
 const USAGE = `polish — Design token superpower tool
 
@@ -30,6 +33,9 @@ Usage:
   polish rollback <backups.json> [--target=dir] [--summary]  Restore files from an apply run's backup manifest
   polish confirm <decisions.json> [--target=dir] [--summary]  Apply designer-confirmed judgmental decisions
   polish seed  <target> [--output=dir] [--force] [--summary]   Generate a draft tokens.css + tokens.seed.json from literal clusters
+  polish vocab <target|--starter=brand> [--summary]     Read root tokens (or a brand starter) as a vocab
+  polish instructions [<target>]                          Print the token contract instructions text
+  polish preflight <file> [--vocab=dir] [--summary]      Read-only check of a file against a vocab (exit 1 if drift)
   polish doctor  [--install] [--summary]              Check dependencies, optionally install missing ones
   polish explain <finding-type>                      Explain what a finding type means
   polish mcp                                          Start MCP server (JSON-RPC over stdin/stdout)
@@ -38,6 +44,7 @@ Flags:
   --summary     Print human-readable summary instead of JSON
   --install     Install missing optional dependencies (doctor only)
   --force       Overwrite existing files (seed only)
+  --vocab=dir   Vocab directory/.css for polish preflight
 
 Exit codes:
   0  success
@@ -57,6 +64,16 @@ function loadJson(filePath) {
   }
 }
 
+const LANG_BY_EXT = {
+  css: 'css', scss: 'scss', less: 'less', html: 'html',
+  js: 'js', jsx: 'jsx', ts: 'ts', tsx: 'tsx', mjs: 'mjs', cjs: 'cjs',
+  vue: 'vue', svelte: 'svelte'
+};
+
+function langFromFile(file) {
+  return LANG_BY_EXT[extname(file).slice(1).toLowerCase()] || null;
+}
+
 async function main() {
   const args = process.argv.slice(2);
 
@@ -73,6 +90,8 @@ async function main() {
   let dryRunFlag = false;
   let outputFlag = null;
   let forceFlag = false;
+  let vocabFlag = null;
+  let starterRequested = null;
   const positional = [];
   for (let i = 1; i < args.length; i++) {
     if (args[i].startsWith('--ignore=')) {
@@ -89,6 +108,13 @@ async function main() {
       dryRunFlag = true;
     } else if (args[i] === '--force') {
       forceFlag = true;
+    } else if (args[i].startsWith('--vocab=')) {
+      vocabFlag = args[i].slice('--vocab='.length);
+    } else if (args[i] === '--vocab') {
+      vocabFlag = args[i + 1] || null;
+      i++;
+    } else if (args[i].startsWith('--starter=')) {
+      starterRequested = args[i].slice('--starter='.length);
     } else {
       positional.push(args[i]);
     }
@@ -278,6 +304,75 @@ async function main() {
       console.log(JSON.stringify(result, null, 2));
     }
     process.exit(0);
+  }
+
+  if (cmd === 'vocab') {
+    if (positional.length === 0 && !starterRequested) {
+      console.error('Error: missing target\n');
+      console.log('Usage: polish vocab <target|--starter=brand>');
+      process.exit(2);
+    }
+    let result;
+    try {
+      result = starterRequested
+        ? starterVocab(starterRequested)
+        : vocab(resolve(positional[0] || '.'));
+    } catch (e) {
+      console.error(`Error: ${e.message}`);
+      process.exit(1);
+    }
+    if (summaryFlag) {
+      const { formatVocab } = await import('../src/format.js');
+      console.log(formatVocab(result));
+    } else {
+      console.log(JSON.stringify(result, null, 2));
+    }
+    process.exit(0);
+  }
+
+  if (cmd === 'instructions') {
+    let text;
+    try {
+      text = instructions(positional[0] ? { target: resolve(positional[0]) } : {});
+    } catch (e) {
+      console.error(`Error: ${e.message}`);
+      process.exit(1);
+    }
+    process.stdout.write(text);
+    process.exit(0);
+  }
+
+  if (cmd === 'preflight') {
+    const file = resolve(positional[0] || '');
+    if (!file || !existsSync(file)) {
+      console.error(`Error: file not found: ${file || '(missing)'}\n`);
+      console.log('Usage: polish preflight <file> [--vocab=dir]');
+      process.exit(2);
+    }
+    const lang = langFromFile(file);
+    if (!lang) {
+      console.error(`Error: cannot infer language from file extension: ${file}\n`);
+      console.log('Usage: polish preflight <file> [--vocab=dir]');
+      process.exit(2);
+    }
+    let result;
+    try {
+      result = preflight({
+        code: readFileSync(file, 'utf8'),
+        lang,
+        vocab: vocabFlag ? resolve(vocabFlag) : null
+      });
+    } catch (e) {
+      console.error(`Error: ${e.message}`);
+      process.exit(1);
+    }
+    if (summaryFlag) {
+      const { formatPreflight } = await import('../src/format.js');
+      console.log(formatPreflight(result));
+    } else {
+      console.log(JSON.stringify(result, null, 2));
+    }
+    process.exit(result.clean ? 0 : 1);
   }
 
   if (cmd === 'mcp') {
