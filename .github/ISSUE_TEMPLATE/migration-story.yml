@@ -1,0 +1,56 @@
+name: Migration Story
+description: 分享一次真实的 polish 迁移——贴出 before/after 与 re-audit 输出，让其他用户看到完整路径
+title: "[Migration] "
+labels: ["migration-story"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢分享你的迁移案例。一个有说服力的案例需要**真实文件**与**真实输出**：
+        迁移前的硬编码片段（before）、迁移后的令牌化片段（after）、以及复验结果。
+        请隐去项目敏感信息（密钥、内部地址、客户数据）。
+  - type: textarea
+    id: project
+    attributes:
+      label: 项目背景
+      description: 一句话说明项目类型与迁移动机（例如：AI 生成的落地页，硬编码值散落，想收口为设计令牌）
+    validations:
+      required: true
+  - type: textarea
+    id: before
+    attributes:
+      label: Before — 迁移前的硬编码片段
+      description: 贴 5–30 行迁移前的真实代码（CSS/JSX/HTML），展示当时的硬编码问题
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: after
+    attributes:
+      label: After — 迁移后的令牌化片段
+      description: 贴同一段代码迁移后的样子（var(--*) 令牌引用）
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: reaudit
+    attributes:
+      label: Re-audit 输出
+      description: "贴 `polish check <project> --summary` 的真实输出（应显示 Health: clean）"
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: 经验与建议（可选）
+      description: 迁移中踩过的坑、对其他用户的建议、使用的 polish 版本
+      render: markdown
+    validations:
+      required: false
+  - type: markdown
+    attributes:
+      value: |
+        ---
+        迁移命令链参考：`polish init` → 编辑 `tokens.seed.json` 中的命名 →
+        `polish confirm` → `polish check`。完整流程见 README 的快速开始与 [Show your migration](../../blob/main/README.md#show-your-migration)。

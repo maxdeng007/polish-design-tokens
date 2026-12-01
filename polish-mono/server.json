@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.maxdeng007/polish-design-tokens",
+  "title": "Polish Design Tokens",
+  "description": "Audit design tokens in AI-generated pages: scan hardcoded values, confirm fixes, re-audit clean",
+  "repository": {
+    "url": "https://github.com/maxdeng007/polish-design-tokens",
+    "source": "github"
+  },
+  "version": "1.13.5",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "polish-design-tokens",
+      "version": "1.13.5",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

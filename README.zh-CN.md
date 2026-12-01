@@ -148,6 +148,19 @@ polish report ./my-project
 
 所有 `polish apply` 操作在修改任何文件前都会创建 `.backup` 备份文件。运行严格遵循全有或全无：补丁预检失败时不写入任何内容（状态 `aborted`），执行时失败会把本次运行写入的所有文件从备份回滚（状态 `rolledBack`）——请检查 apply 报告，并可用 `polish rollback` 恢复。
 
+**一行命令注册 MCP 服务器**（需要 Node.js ≥ 18）：
+
+```bash
+# Claude Code
+claude mcp add polish -- npx -y polish-design-tokens@latest mcp
+
+# Cursor — 添加到 .cursor/mcp.json（项目级）或 ~/.cursor/mcp.json（全局）
+{"mcpServers":{"polish":{"command":"npx","args":["-y","polish-design-tokens@latest","mcp"]}}}
+
+# Windsurf — 添加到 ~/.codeium/windsurf/mcp_config.json
+{"mcpServers":{"polish":{"command":"npx","args":["-y","polish-design-tokens@latest","mcp"]}}}
+```
+
 ## 流水线
 
 polish 分为三个阶段。每个阶段读取上一阶段的输出，因此你可以运行完整链路，也可以在任何节点停止。
@@ -342,7 +355,7 @@ polish
 
 ## MCP 服务器
 
-polish 通过 Model Context Protocol 暴露 10 个工具，因此任何 AI 编程代理（Qoder、Claude 等）都能驱动完整流水线。
+polish 通过 Model Context Protocol 暴露 12 个工具，因此任何 AI 编程代理（Qoder、Claude 等）都能驱动完整流水线。
 
 添加到你的 MCP 配置（`mcp.json`、`.mcp.json` 或你的代理配置）：
 
@@ -384,6 +397,8 @@ polish 通过 Model Context Protocol 暴露 10 个工具，因此任何 AI 编�
 | `polish_doctor` | 检查可选依赖和环境健康状态 |
 | `polish_style_lookup` | 查询品牌 DESIGN.md 设计令牌数据 |
 | `polish_seed` | 从重复字面值生成草稿 tokens.css + tokens.seed.json |
+| `polish_vocab` | 只读的项目令牌词汇表，按类型分组并分析缺口 |
+| `polish_preflight` | 生成时只读检查，在硬编码漂移落入页面之前将其拦截 |
 
 ## Node.js API
 
@@ -566,6 +581,16 @@ polish init . --mode=greenfield --starter=polish-default
 参见 [`examples/walkthrough/`](https://github.com/maxdeng007/polish-design-tokens/tree/main/examples/walkthrough/)——在演示项目上运行完整流水线（审计 → 计划 → 差异 → 应用）的完整可执行演练，包含真实流水线输出、可视化流程图和终端截图。
 
 另见 [`examples/legacy-token-audit/noah-sample/`](https://github.com/maxdeng007/polish-design-tokens/tree/main/examples/legacy-token-audit/noah-sample/)——token-audit 时代的归档产物：覆盖所有发现类型的丰富测试用例，包含重复值、硬编码颜色和悬空引用的真实样式表。由旧工具生成，仅供参考。
+
+## 展示你的迁移
+
+真实的迁移案例是最好的证明。如果你用 polish 把 AI 生成或存量项目令牌化了，欢迎分享你的故事：
+
+1. 打开一个 [迁移故事 issue](https://github.com/maxdeng007/polish-design-tokens/issues/new?template=migration-story.yml)
+2. 贴出真实的 **before** 片段（硬编码值）与 **after** 片段（同一段代码变成 `var(--*)` 令牌引用）
+3. 贴出 `polish check <project> --summary` 的输出——应显示 `Health: clean`
+
+只要真实文件与真实输出，不要营销话术。每个被采纳的案例都会被准备采用 polish 的人看到。
 
 ## 许可证
 
