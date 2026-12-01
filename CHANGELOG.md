@@ -19,6 +19,33 @@ silently in the same release that deprecates it.
 
 ## [Unreleased]
 
+## [1.13.6] - 2026-12-01
+
+**Non-breaking**
+
+### Added
+
+- **Repeatable manifest validation** — `scripts/validate-manifests.sh` (also a
+  CI and release step) validates `polish-mono/server.json` against the official
+  MCP server schema and `smithery.yaml` against the Smithery config shape, so
+  the registry manifests carry machine-checked evidence.
+
+### Changed
+
+- **Core API freeze takes effect with this release** — the frozen core
+  contract declared in [docs/api-stability.md](docs/api-stability.md) ships in
+  v1.13.6; `server.json` and `package.json` manifests are synced to 1.13.6.
+- **`SKILL.md` ships in the npm package** — `skills` is now included in
+  `package.json` `files`, so npm installs receive the agent skill without
+  copying it from GitHub.
+
+### Fixed
+
+- **`scripts/record-demo.sh` no longer picks a stale global `polish`** — the
+  repo's own bin is now preferred over `polish` on PATH, and every candidate is
+  probed for a `demo` command before use, so a stale global install can no
+  longer abort the recording with `unknown command "demo"`.
+
 ## [1.13.5] - 2026-12-01
 
 **Non-breaking**

@@ -1,7 +1,7 @@
 {
   "name": "polish-design-tokens",
   "mcpName": "io.github.maxdeng007/polish-design-tokens",
-  "version": "1.13.5",
+  "version": "1.13.6",
   "description": "Make AI-generated pages maintainable — scan for hardcoded values, audit design tokens, and apply fixes with backups",
   "type": "module",
   "bin": {
@@ -83,6 +83,7 @@
     "bin",
     "src",
     "docs",
+    "skills",
     "banner.jpg",
     "README.md",
     "README.zh-CN.md",
@@ -114,6 +115,9 @@
     "node": ">=18"
   },
   "devDependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "js-yaml": "^4.1.0",
     "typescript": "^7.0.2"
   }
 }

@@ -7,12 +7,12 @@
     "url": "https://github.com/maxdeng007/polish-design-tokens",
     "source": "github"
   },
-  "version": "1.13.5",
+  "version": "1.13.6",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "polish-design-tokens",
-      "version": "1.13.5",
+      "version": "1.13.6",
       "transport": {
         "type": "stdio"
       }

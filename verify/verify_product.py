@@ -5,7 +5,7 @@ productization plan (P0: v1.11.1, P1: v1.12.0, P2: v1.13.0).
 
 Usage:
     python3 verify_product.py                  # npm latest
-    python3 verify_product.py 1.13.5
+    python3 verify_product.py 1.13.6
     python3 verify_product.py --src /path/to/polish-mono
 
 Covers the product-level surface:
@@ -413,7 +413,7 @@ def verify(pkg, results, repo_root):
 
     # --- version / CHANGELOG sync --------------------------------------
     version = pkg_json.get("version")
-    results.check("package version is 1.13.5 (v1.13.5 target)", version == "1.13.5", f"version={version}")
+    results.check("package version is 1.13.6 (v1.13.6 target)", version == "1.13.6", f"version={version}")
     exports = pkg_json.get("exports", {})
     subpath_types = all(
         isinstance(v, dict) and "types" in v and "default" in v
@@ -424,8 +424,12 @@ def verify(pkg, results, repo_root):
                   f"{[k for k, v in exports.items() if not (isinstance(v, dict) and 'types' in v)]}")
     changelog = (repo_root / "CHANGELOG.md").read_text(encoding="utf-8") \
         if (repo_root / "CHANGELOG.md").exists() else ""
-    results.check("CHANGELOG has a [1.13.5] entry", "## [1.13.5]" in changelog,
-                  "entry present" if "## [1.13.5]" in changelog else "entry missing")
+    results.check("CHANGELOG has a [1.13.6] entry", "## [1.13.6]" in changelog,
+                  "entry present" if "## [1.13.6]" in changelog else "entry missing")
+    skill_md = pkg / "skills" / "polish" / "SKILL.md"
+    results.check("package ships skills/polish/SKILL.md (npm users get the skill)",
+                  skill_md.exists(),
+                  "SKILL.md present" if skill_md.exists() else "missing from package")
 
     print(f"\nworkdir: {work}")
     return work

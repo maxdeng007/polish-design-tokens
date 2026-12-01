@@ -60,13 +60,13 @@ jobs:
           npm install --silent "$tarball" --prefix "$prefix"
           pkgdir="$prefix/node_modules/polish-design-tokens"
 
-          # 1. Every exported subpath (root + 15 subpaths) imports from the installed package
+          # 1. Every exported subpath (root + 16 subpaths) imports from the installed package
           (cd "$prefix" && node -e "
             (async () => {
-              for (const sub of ['', 'scan', 'cross', 'parse', 'measure', 'diff', 'confirm', 'apply', 'plan', 'wizard', 'report', 'mcp', 'rollback', 'vocab', 'instructions', 'preflight']) {
+              for (const sub of ['', 'scan', 'cross', 'parse', 'measure', 'diff', 'confirm', 'apply', 'plan', 'wizard', 'report', 'seed', 'mcp', 'rollback', 'vocab', 'instructions', 'preflight']) {
                 await import('polish-design-tokens' + (sub ? '/' + sub : ''));
               }
-              console.log('All 16 export subpaths import OK');
+              console.log('All 17 export subpaths import OK');
             })().catch((e) => { console.error(e); process.exit(1); });
           ")
 
@@ -95,3 +95,7 @@ jobs:
           node "$pkgdir/bin/polish.mjs" --help > /dev/null
           node "$pkgdir/bin/polish.mjs" check "$GITHUB_WORKSPACE/examples/walkthrough/demo-project" --summary | grep -q "Token Health Check"
           echo "Pack smoke OK"
+
+      - name: Validate distribution manifests
+        working-directory: polish-mono
+        run: bash ../scripts/validate-manifests.sh

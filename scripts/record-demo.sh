@@ -6,8 +6,11 @@
 #
 # The demo directory is recreated from scratch on every run, so two runs
 # produce identical results. Override the location with DEMO_DIR; override
-# the polish binary with POLISH_BIN (default: `polish` on PATH, falling back
-# to the repo's own bin).
+# the polish binary with POLISH_BIN.
+#
+# Binary resolution: POLISH_BIN (explicit) → the repo's own bin → `polish`
+# on PATH. Every candidate is probed for a `demo` command, so a stale global
+# polish can never shadow the repo's version.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -15,10 +18,14 @@ DEMO_DIR="${DEMO_DIR:-$PWD/polish-demo-recording}"
 
 if [ -n "${POLISH_BIN:-}" ]; then
   POLISH="$POLISH_BIN"
-elif command -v polish >/dev/null 2>&1; then
+elif command node "$REPO_ROOT/polish-mono/bin/polish.mjs" --help 2>/dev/null | grep -qw demo; then
+  POLISH="command node $REPO_ROOT/polish-mono/bin/polish.mjs"
+elif command -v polish >/dev/null 2>&1 && polish --help 2>/dev/null | grep -qw demo; then
   POLISH="polish"
 else
-  POLISH="node $REPO_ROOT/polish-mono/bin/polish.mjs"
+  echo "error: no polish binary with a 'demo' command found." >&2
+  echo "  Set POLISH_BIN to a polish binary that supports 'demo'." >&2
+  exit 1
 fi
 
 step() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
