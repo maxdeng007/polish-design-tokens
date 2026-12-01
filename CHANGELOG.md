@@ -6,9 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html):
 new capabilities bump the minor version, fixes and polish bump the patch version.
 
+**Core API frozen since v1.13.6.** The frozen core contract (init / seed /
+confirm / scan / preflight / vocab / instructions return structures) is
+documented in [docs/api-stability.md](docs/api-stability.md): only new fields
+or subpaths may be added, existing return structures must not change.
+
+**Deprecation policy:** any removal from the frozen core is announced at least
+one minor version in advance. The field, function, or subpath stays present and
+functional for that full minor cycle with a deprecation note, and the removal
+lands only in a later release together with migration notes. Nothing is removed
+silently in the same release that deprecates it.
+
 ## [Unreleased]
 
 ## [1.13.5] - 2026-12-01
+
+**Non-breaking**
 
 ### Fixed
 
@@ -24,6 +37,8 @@ new capabilities bump the minor version, fixes and polish bump the patch version
   The global `normalizeValue` semantics are unchanged.
 
 ## [1.13.4] - 2026-12-01
+
+**Non-breaking**
 
 ### Fixed
 
