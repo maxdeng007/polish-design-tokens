@@ -122,6 +122,21 @@ const NAMED_COLORS = new Set(('aliceblue|antiquewhite|aqua|aquamarine|azure|beig
   'steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen'
 ).split('|'));
 
+/** The HTML basic-color keywords with an unambiguous hex equivalent. Only the
+ *  16 basics (plus the grey/cyan/magenta aliases) map; every other named
+ *  color stays as-is so spec §6.2's "never normalized" rule is preserved. */
+const NAMED_COLOR_HEX = new Map([
+  ['black', '#000000'], ['white', '#ffffff'],
+  ['red', '#ff0000'], ['green', '#008000'], ['blue', '#0000ff'],
+  ['yellow', '#ffff00'], ['lime', '#00ff00'],
+  ['cyan', '#00ffff'], ['aqua', '#00ffff'],
+  ['magenta', '#ff00ff'], ['fuchsia', '#ff00ff'],
+  ['silver', '#c0c0c0'],
+  ['gray', '#808080'], ['grey', '#808080'],
+  ['maroon', '#800000'], ['olive', '#808000'], ['navy', '#000080'],
+  ['purple', '#800080'], ['teal', '#008080']
+]);
+
 const HEX_RE = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const FUNC_COLOR_RE = /^(?:rgba?|hsla?)\([^)]*\)$/i;
 const DIMENSION_RE = /^-?\d*\.?\d+(?:px|rem|em|ex|ch|vw|vh|vmin|vmax|cm|mm|in|pt|pc|fr)$/i;
@@ -897,7 +912,7 @@ function normalizeValue(value) {
 
   const fn = lower.match(/^(rgba?)\(([^)]*)\)$/);
   if (fn) {
-    const parts = fn[2].split(',').map(x => x.trim());
+    const parts = fn[2].split(/[\s,]+/).map(x => x.trim());
     if (parts.length >= 3 && parts.slice(0, 3).every(p => /^\d{1,3}$/.test(p))) {
       const hex = '#' + parts.slice(0, 3)
         .map(n => Math.max(0, Math.min(255, +n)).toString(16).padStart(2, '0')).join('');
@@ -916,11 +931,13 @@ function normalizeValue(value) {
 }
 
 /**
- * Extract literal occurrences from one declaration value. The value is split
- * on whitespace; EVERY component must fully match a scalar pattern. If any
- * component fails (url(), calc(), unitless numbers, keywords), the whole
- * value is skipped — no partial collection. Values containing var() are
- * skipped: they are references, not literals.
+ * Extract literal occurrences from one declaration value. Functional color
+ * notations (rgb/rgba/hsl/hsla) are matched whole first — they may contain
+ * internal spaces that the component split below would break apart. The
+ * remaining value is split on whitespace; EVERY component must fully match a
+ * scalar pattern. If any component fails (url(), calc(), unitless numbers,
+ * keywords), the whole value is skipped — no partial collection. Values
+ * containing var() are skipped: they are references, not literals.
  */
 /** camelCase (JS style objects) → kebab-case (CSS spelling, the map's authority). */
 function normalizeProp(prop) {
@@ -936,12 +953,26 @@ function extractLiterals(prop, value, ctx) {
   const raw = String(value || '').replace(/\s*!important\s*$/i, '').trim();
   if (!raw || /\bvar\s*\(/i.test(raw)) return [];
   const out = [];
+  if (FUNC_COLOR_RE.test(raw)) {
+    out.push({
+      value: raw,
+      normalized: normalizeValue(raw),
+      kind,
+      property: kebab,
+      selector: ctx.selector || null,
+      file: ctx.file,
+      line: ctx.line
+    });
+    return out;
+  }
   for (const component of raw.split(/\s+/)) {
     if (HEX_RE.test(component) || FUNC_COLOR_RE.test(component) ||
         NAMED_COLORS.has(component.toLowerCase()) || DIMENSION_RE.test(component)) {
       out.push({
         value: component,
-        normalized: normalizeValue(component),
+        normalized: NAMED_COLOR_HEX.has(component.toLowerCase())
+          ? NAMED_COLOR_HEX.get(component.toLowerCase())
+          : normalizeValue(component),
         kind,
         property: kebab,
         selector: ctx.selector || null,

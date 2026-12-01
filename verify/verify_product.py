@@ -5,7 +5,7 @@ productization plan (P0: v1.11.1, P1: v1.12.0, P2: v1.13.0).
 
 Usage:
     python3 verify_product.py                  # npm latest
-    python3 verify_product.py 1.13.0
+    python3 verify_product.py 1.13.4
     python3 verify_product.py --src /path/to/polish-mono
 
 Covers the product-level surface:
@@ -249,6 +249,55 @@ def verify(pkg, results, repo_root):
                   and "'24px'" not in sp_js,
                   f"exit={p_sp_init.returncode}/{p_sp_confirm.returncode}; js={sp_js.strip()[:90]}")
 
+    # --- v1.13.4: spaced functional colors + named-color normalization --\n    # extractLiterals previously split values on whitespace before matching,\n    # so spaced rgb()/rgba() notations were torn apart and silently
+    # dropped (worst form: a project with only spaced functional colors was
+    # reported greenfield with a clean exit).
+    dir_fc = work / "funccolors"
+    dir_fc.mkdir()
+    (dir_fc / "a.css").write_text(
+        ".a { color: #fff; }\n.b { color: #fff; }\n"
+        ".c { color: rgba(0 0 0 .5); }\n.d { color: rgba(0 0 0 .5); }\n",
+        encoding="utf-8")
+    p_fc_init = run(cli + ["init", str(dir_fc), "--summary"], cwd=work)
+    p_fc_confirm = run(cli + ["confirm", str(dir_fc / "tokens.seed.json"),
+                              f"--target={dir_fc}", "--summary"], cwd=work)
+    fc_css = (dir_fc / "a.css").read_text(encoding="utf-8")
+    fc_seed = json.loads((dir_fc / "tokens.seed.json").read_text(encoding="utf-8"))
+    fc_values = {m["value"] for m in fc_seed.get("map", [])}
+    results.check("E2E: spaced functional colors are collected",
+                  p_fc_init.returncode == 0 and p_fc_confirm.returncode == 0
+                  and {"#fff", "rgba(0 0 0 .5)"} <= fc_values
+                  and "rgba(0 0 0 .5)" not in fc_css,
+                  f"exit={p_fc_init.returncode}/{p_fc_confirm.returncode}; "
+                  f"seed values={sorted(fc_values)}; css={fc_css.strip()[:90]}")
+
+    dir_fo = work / "funccolors-only"
+    dir_fo.mkdir()
+    (dir_fo / "a.css").write_text(
+        "a { color: rgba(0, 0, 0, .5); }\nb { color: rgba(0, 0, 0, .5); }\n",
+        encoding="utf-8")
+    p_fo_init = run(cli + ["init", str(dir_fo), "--summary"], cwd=work)
+    fo_seed = json.loads((dir_fo / "tokens.seed.json").read_text(encoding="utf-8")) \
+        if (dir_fo / "tokens.seed.json").exists() else {}
+    results.check("E2E: spaced-only project is not greenfield",
+                  p_fo_init.returncode == 0 and "migrate" in p_fo_init.stdout
+                  and "greenfield" not in p_fo_init.stdout
+                  and len(fo_seed.get("map", [])) >= 1,
+                  f"exit={p_fo_init.returncode}; mode line: "
+                  f"{(p_fo_init.stdout.strip().splitlines() or ['no output'])[0][:80]}")
+
+    dir_nc = work / "namedcolors"
+    dir_nc.mkdir()
+    (dir_nc / "a.css").write_text(
+        "a { color: white; }\nb { color: white; }\n",
+        encoding="utf-8")
+    run(cli + ["init", str(dir_nc), "--summary"], cwd=work, check=True)
+    nc_seed = json.loads((dir_nc / "tokens.seed.json").read_text(encoding="utf-8"))
+    nc_entry = next((v for v in nc_seed.get("values", []) if v.get("value") == "white"), {})
+    results.check("E2E: named colors normalize to hex",
+                  bool(nc_entry) and nc_entry.get("normalized") == "#ffffff",
+                  f"entry={nc_entry.get('value')}→{nc_entry.get('normalized')}")
+
     # --- P1: polish agent init — three platforms, one contract --------
     dir_agent = work / "agent-rules"
     dir_agent.mkdir()
@@ -345,11 +394,19 @@ def verify(pkg, results, repo_root):
 
     # --- version / CHANGELOG sync --------------------------------------
     version = pkg_json.get("version")
-    results.check("package version is 1.13.3 (v1.13.3 target)", version == "1.13.3", f"version={version}")
+    results.check("package version is 1.13.4 (v1.13.4 target)", version == "1.13.4", f"version={version}")
+    exports = pkg_json.get("exports", {})
+    subpath_types = all(
+        isinstance(v, dict) and "types" in v and "default" in v
+        for v in exports.values())
+    results.check("E2E: all export subpaths carry types",
+                  len(exports) == 17 and subpath_types,
+                  f"{len(exports)} subpaths, missing types="
+                  f"{[k for k, v in exports.items() if not (isinstance(v, dict) and 'types' in v)]}")
     changelog = (repo_root / "CHANGELOG.md").read_text(encoding="utf-8") \
         if (repo_root / "CHANGELOG.md").exists() else ""
-    results.check("CHANGELOG has a [1.13.3] entry", "## [1.13.3]" in changelog,
-                  "entry present" if "## [1.13.3]" in changelog else "entry missing")
+    results.check("CHANGELOG has a [1.13.4] entry", "## [1.13.4]" in changelog,
+                  "entry present" if "## [1.13.4]" in changelog else "entry missing")
 
     print(f"\nworkdir: {work}")
     return work

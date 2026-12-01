@@ -1,6 +1,6 @@
 {
   "name": "polish-design-tokens",
-  "version": "1.13.3",
+  "version": "1.13.4",
   "description": "Make AI-generated pages maintainable — scan for hardcoded values, audit design tokens, and apply fixes with backups",
   "type": "module",
   "bin": {
@@ -9,23 +9,74 @@
   "main": "./src/index.js",
   "types": "./src/index.d.ts",
   "exports": {
-    ".": "./src/index.js",
-    "./scan": "./src/scan.js",
-    "./cross": "./src/cross.js",
-    "./parse": "./src/parse.js",
-    "./measure": "./src/measure.js",
-    "./diff": "./src/diff.js",
-    "./confirm": "./src/confirm.js",
-    "./apply": "./src/apply.js",
-    "./plan": "./src/plan.js",
-    "./wizard": "./src/wizard.js",
-    "./report": "./src/report.js",
-    "./seed": "./src/seed.js",
-    "./mcp": "./src/mcp-server.js",
-    "./rollback": "./src/rollback.js",
-    "./vocab": "./src/vocab.js",
-    "./instructions": "./src/instructions.js",
-    "./preflight": "./src/preflight.js"
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./scan": {
+      "types": "./src/scan.d.ts",
+      "default": "./src/scan.js"
+    },
+    "./cross": {
+      "types": "./src/cross.d.ts",
+      "default": "./src/cross.js"
+    },
+    "./parse": {
+      "types": "./src/parse.d.ts",
+      "default": "./src/parse.js"
+    },
+    "./measure": {
+      "types": "./src/measure.d.ts",
+      "default": "./src/measure.js"
+    },
+    "./diff": {
+      "types": "./src/diff.d.ts",
+      "default": "./src/diff.js"
+    },
+    "./confirm": {
+      "types": "./src/confirm.d.ts",
+      "default": "./src/confirm.js"
+    },
+    "./apply": {
+      "types": "./src/apply.d.ts",
+      "default": "./src/apply.js"
+    },
+    "./plan": {
+      "types": "./src/plan.d.ts",
+      "default": "./src/plan.js"
+    },
+    "./wizard": {
+      "types": "./src/wizard.d.ts",
+      "default": "./src/wizard.js"
+    },
+    "./report": {
+      "types": "./src/report.d.ts",
+      "default": "./src/report.js"
+    },
+    "./seed": {
+      "types": "./src/seed.d.ts",
+      "default": "./src/seed.js"
+    },
+    "./mcp": {
+      "types": "./src/mcp-server.d.ts",
+      "default": "./src/mcp-server.js"
+    },
+    "./rollback": {
+      "types": "./src/rollback.d.ts",
+      "default": "./src/rollback.js"
+    },
+    "./vocab": {
+      "types": "./src/vocab.d.ts",
+      "default": "./src/vocab.js"
+    },
+    "./instructions": {
+      "types": "./src/instructions.d.ts",
+      "default": "./src/instructions.js"
+    },
+    "./preflight": {
+      "types": "./src/preflight.d.ts",
+      "default": "./src/preflight.js"
+    }
   },
   "files": [
     "bin",

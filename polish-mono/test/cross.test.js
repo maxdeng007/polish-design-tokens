@@ -176,7 +176,7 @@ test('cross does not report literals used only once', () => {
   fs.rmSync(TMP_DIR, { recursive: true, force: true });
 });
 
-test('cross does not normalize named colors into one cluster', () => {
+test('cross clusters basic named colors with their hex equivalent', () => {
   fs.mkdirSync(TMP_DIR, { recursive: true });
   fs.writeFileSync(
     path.join(TMP_DIR, 'a.css'),
@@ -185,7 +185,35 @@ test('cross does not normalize named colors into one cluster', () => {
   );
   const report = cross(scan(TMP_DIR));
   const lit = report.findings.filter(f => f.id === 'literal-cluster');
-  assert.equal(lit.length, 2, 'white and #fff stay separate clusters');
+  assert.equal(lit.length, 1, 'white and #fff cluster together');
+  assert.equal(lit[0].evidence[0].count, 4);
+  fs.rmSync(TMP_DIR, { recursive: true, force: true });
+});
+
+test('cross keeps unmapped named colors out of hex clusters', () => {
+  fs.mkdirSync(TMP_DIR, { recursive: true });
+  fs.writeFileSync(
+    path.join(TMP_DIR, 'a.css'),
+    'a { color: rebeccapurple; }\nb { color: rebeccapurple; }\nc { color: #800080; }\nd { color: #800080; }\n',
+    'utf8'
+  );
+  const report = cross(scan(TMP_DIR));
+  const lit = report.findings.filter(f => f.id === 'literal-cluster');
+  assert.equal(lit.length, 2, 'rebeccapurple and #800080 stay separate clusters');
+  fs.rmSync(TMP_DIR, { recursive: true, force: true });
+});
+
+test('cross clusters spaced functional colors with their comma form', () => {
+  fs.mkdirSync(TMP_DIR, { recursive: true });
+  fs.writeFileSync(
+    path.join(TMP_DIR, 'a.css'),
+    'a { color: rgba(0 0 0 .5); }\nb { color: rgba(0 0 0 .5); }\nc { color: rgba(0, 0, 0, .5); }\n',
+    'utf8'
+  );
+  const report = cross(scan(TMP_DIR));
+  const lit = report.findings.filter(f => f.id === 'literal-cluster');
+  assert.equal(lit.length, 1, 'spaced and comma rgba forms cluster together');
+  assert.equal(lit[0].evidence[0].count, 3);
   fs.rmSync(TMP_DIR, { recursive: true, force: true });
 });
 

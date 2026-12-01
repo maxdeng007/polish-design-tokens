@@ -39,6 +39,8 @@ AI generators produce code that *works* but doesn't *age well*. Three symptoms s
 | **Hardcoded literals** | raw colors and sizes scattered through CSS, HTML inline styles, and JSX style objects | detects them, matches them against your token vocabulary |
 | **Naming split** | `--color-*`, `--bg-*`, `--text-*` families coexisting; tokens with no references, references with no tokens | reports `namespace`, `orphan`, `dangling` with priority ranking |
 
+Literal matching covers hex colors, `rgb()` / `rgba()` / `hsl()` / `hsla()` in both comma- and space-separated forms, and CSS named colors. The 16 basic color keywords (plus the grey/cyan/magenta aliases) normalize to their hex equivalent and cluster with it; other named colors (e.g. `rebeccapurple`) are matched as-is and never normalized.
+
 ## Two journeys
 
 **A. Before generation (stop new debt)** — for new projects, decide the tokens *before* the AI writes the page:

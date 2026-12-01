@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSource } from '../src/parse.js';
+import { parseSource, normalizeValue } from '../src/parse.js';
 
 test('parseCss: whitelisted property collects scalar literal', () => {
   const r = parseSource('a{color:#fff}', 'a.css');
@@ -34,9 +34,32 @@ test('parseCss: var() values are skipped', () => {
   assert.equal(r.literals.length, 0);
 });
 
-test('parseCss: named colors are matched as-is, never normalized', () => {
-  const r = parseSource('a{color:white} b{color:#fff}', 'a.css');
-  assert.deepEqual(r.literals.map(l => l.normalized), ['white', '#ffffff']);
+test('parseCss: basic named colors map to hex, unmapped ones stay as-is', () => {
+  const r = parseSource('a{color:white} b{color:#fff} c{color:rebeccapurple}', 'a.css');
+  assert.deepEqual(r.literals.map(l => l.normalized), ['#ffffff', '#ffffff', 'rebeccapurple']);
+});
+
+test('parseCss: spaced functional color is collected as one component', () => {
+  const r = parseSource('a{color:rgba(0 0 0 .5)} b{background:rgb(255 255 255)}', 'a.css');
+  assert.equal(r.literals.length, 2);
+  assert.deepEqual(r.literals.map(l => l.value), ['rgba(0 0 0 .5)', 'rgb(255 255 255)']);
+  assert.deepEqual(r.literals.map(l => l.normalized), ['#000000/.5', '#ffffff']);
+});
+
+test('parseCss: comma functional color is collected like its spaced form', () => {
+  const r = parseSource('a{color:rgba(0, 0, 0, .5)} b{color:rgba(0 0 0 .5)}', 'a.css');
+  assert.equal(r.literals.length, 2);
+  assert.deepEqual(r.literals.map(l => l.normalized), ['#000000/.5', '#000000/.5']);
+});
+
+test('parseCss: spaced functional color does not break the conservative skip', () => {
+  const r = parseSource('a{color:rgba(0 0 0 .5) url(x.png)}', 'a.css');
+  assert.equal(r.literals.length, 0);
+});
+
+test('normalizeValue: spaced and comma functional colors normalize identically', () => {
+  assert.equal(normalizeValue('rgba(0 0 0 .5)'), normalizeValue('rgba(0, 0, 0, .5)'));
+  assert.equal(normalizeValue('rgb(255 255 255)'), normalizeValue('rgb(255,255,255)'));
 });
 
 test('parseCss: quoted values are not literals', () => {

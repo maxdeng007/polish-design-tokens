@@ -8,6 +8,27 @@ new capabilities bump the minor version, fixes and polish bump the patch version
 
 ## [Unreleased]
 
+## [1.13.4] - 2026-12-01
+
+### Fixed
+
+- **Spaced functional color notations are collected again** — `extractLiterals`
+  split declaration values on whitespace before matching, so spaced `rgb()`
+  / `rgba()` / `hsl()` / `hsla()` values were torn apart and silently dropped
+  (the worst form: a project whose only hardcoded values used spaced
+  functional colors was reported greenfield with a clean exit). Functional
+  color notations are now matched as a single component before the split,
+  and `normalizeValue` treats spaced and comma forms identically, so
+  `rgba(0 0 0 .5)` and `rgba(0, 0, 0, .5)` cluster together.
+- **Basic named colors normalize to their hex equivalent** — the 16 HTML
+  basic-color keywords (plus the grey/cyan/magenta aliases) now map to
+  hex when collected (`white` clusters with `#fff`), while every other
+  named color is still matched as-is, never normalized.
+- **All 17 export subpaths carry TypeScript declarations** — every `exports`
+  entry now maps to a `types` file, including `./seed`, `./vocab`,
+  `./instructions`, `./preflight` and `./mcp`, which previously had no
+  declaration file at all.
+
 ## [1.13.3] - 2026-11-30
 
 ### Fixed
