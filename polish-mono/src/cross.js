@@ -5,7 +5,7 @@
  * and decides what is actually wrong. scan never judges; cross never parses.
  */
 
-import { normalizeValue, isAlias, isKeyword } from './lib/parse.js';
+import { normalizeLiteral, isAlias, isKeyword } from './lib/parse.js';
 import { severityOf } from './findings.js';
 import { suggestName } from './naming.js';
 
@@ -369,7 +369,7 @@ function cross(graph, observation) {
   for (const d of graph.declarations) {
     const v = d.raw;
     if (!v || isAlias(v) || isKeyword(v)) continue;
-    const key = normalizeValue(v);
+    const key = normalizeLiteral(v);
     if (!key || !/^#/.test(key)) continue; // colours only for this check
     if (!byValue.has(key)) byValue.set(key, new Map());
     const m = byValue.get(key);
@@ -452,7 +452,7 @@ function cross(graph, observation) {
       const m = byTheme.get(theme);
       for (const [name, value] of Object.entries(doc.variables || {})) {
         if (declared.has(name)) continue;
-        const key = normalizeValue(value);
+        const key = normalizeLiteral(value);
         if (!key || !/^#/.test(key)) continue;
         if (!m.has(key)) m.set(key, new Set());
         m.get(key).add(doc.label);
@@ -487,7 +487,7 @@ function cross(graph, observation) {
       for (const [name, value] of Object.entries(doc.variables || {})) {
         if (!m.has(name)) m.set(name, new Map());
         const perName = m.get(name);
-        const key = normalizeValue(value);
+        const key = normalizeLiteral(value);
         if (!perName.has(key)) perName.set(key, new Set());
         perName.get(key).add(doc.label);
       }

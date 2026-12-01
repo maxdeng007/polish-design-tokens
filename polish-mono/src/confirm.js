@@ -35,7 +35,7 @@
 import fsSync from 'fs';
 import path from 'path';
 
-import { normalizeValue, LITERAL_PROPS, normalizeProp } from './lib/parse.js';
+import { normalizeLiteral, LITERAL_PROPS, normalizeProp } from './lib/parse.js';
 
 /** Resolve a graph file path against the scan target, mirroring apply(). */
 function resolveFile(file, target) {
@@ -143,7 +143,7 @@ export function confirm(decisions, graph, target = process.cwd()) {
       unmatched.push({ decision: d, reason: `invalid token name "${d.to}" — must start with "--"` });
       continue;
     }
-    const key = `${d.kind || ''} ${normalizeValue(d.value)}`;
+    const key = `${d.kind || ''} ${normalizeLiteral(d.value)}`;
     if (tokenTargetByValue.has(key) && tokenTargetByValue.get(key) !== d.to) {
       throw new Error(
         `Ambiguous tokenize decisions: value ${d.value} maps to both ` +
@@ -243,7 +243,7 @@ export function confirm(decisions, graph, target = process.cwd()) {
         // without a kind (hand-written / legacy seed files) fall back to the
         // value-only behaviour.
         const occurrences = literals.filter(
-          l => l.normalized === normalizeValue(d.value) && (l.kind === d.kind || !d.kind)
+          l => l.normalized === normalizeLiteral(d.value) && (l.kind === d.kind || !d.kind)
         );
         if (occurrences.length === 0) {
           unmatched.push({ decision: d, reason: `value ${d.value} not found in re-scan` });
@@ -363,7 +363,7 @@ export function confirm(decisions, graph, target = process.cwd()) {
     const provisional = decls.find(
       d => d.file === 'tokens.css' &&
         /^--(color|space|radius|font-size)-/.test(d.name) &&
-        normalizeValue(d.raw) === normalizeValue(value) &&
+        normalizeLiteral(d.raw) === normalizeLiteral(value) &&
         (!kind || d.name.startsWith(`--${kind}-`))
     );
     if (provisional) {

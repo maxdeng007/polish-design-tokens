@@ -127,3 +127,34 @@ test('preflight skips alias-valued vocab tokens when matching', () => {
   assert.equal(color.token, '--color-text', 'alias token --color-bg never matches');
   fs.rmSync(TMP, { recursive: true, force: true });
 });
+
+test('preflight matches named-color vocab tokens against hex literals and vice versa', () => {
+  fs.mkdirSync(TMP, { recursive: true });
+  fs.writeFileSync(
+    path.join(TMP, 'tokens.css'),
+    ':root {\n  --color-bg: white;\n  --color-text: #ffffff;\n}\n',
+    'utf8'
+  );
+  // Vocab carries the named color; the source uses hex forms.
+  let result = preflight({ code: 'a { color: #fff; b { color: #ffffff; } }', lang: 'css', vocab: TMP });
+  let color = result.literals.find(l => l.value === '#fff');
+  assert.equal(color.status, 'matched', 'white vocab token matches #fff literal');
+  assert.equal(color.token, '--color-bg');
+  color = result.literals.find(l => l.value === '#ffffff');
+  assert.equal(color.status, 'matched', 'white vocab token matches #ffffff literal');
+  assert.equal(color.token, '--color-bg');
+  assert.equal(result.summary.matchedCount, 2);
+  assert.equal(result.clean, true);
+
+  // Vocab carries hex; the source uses the named color.
+  fs.writeFileSync(
+    path.join(TMP, 'tokens.css'),
+    ':root {\n  --color-text: #ffffff;\n}\n',
+    'utf8'
+  );
+  result = preflight({ code: 'a { color: white; }', lang: 'css', vocab: TMP });
+  color = result.literals.find(l => l.value === 'white');
+  assert.equal(color.status, 'matched', '#ffffff vocab token matches white literal');
+  assert.equal(color.token, '--color-text');
+  fs.rmSync(TMP, { recursive: true, force: true });
+});

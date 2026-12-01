@@ -547,3 +547,41 @@ test('confirm anchors setProperty with double-quoted arguments', async () => {
   assert.equal(js, 'el.style.setProperty("padding", "var(--space-6)");\n');
   cleanup();
 });
+
+test('confirm tokenizes a named-color decision collected as a different literal form', () => {
+  const dir = makeProject(':root {\n  --color-text: #ffffff;\n}\n', {
+    'a.css': 'a { color: white; }\nb { color: white; }\n'
+  });
+  const graph = scan(dir);
+  const { patches, unmatched } = confirm(
+    [{ action: 'tokenize', value: 'white', to: '--color-text' }],
+    graph,
+    dir
+  );
+  assert.equal(unmatched.length, 0, 'named-color decision must match the collected literal');
+  assert.equal(patches.length, 2, 'one replace patch per occurrence line');
+  const [p1, p2] = patches;
+  for (const p of [p1, p2]) {
+    assert.equal(p.type, 'replace');
+    assert.equal(p.file, 'a.css');
+    assert.equal(p.before.includes('color: white;'), true);
+    assert.equal(p.after.includes('color: var(--color-text);'), true);
+  }
+  cleanup();
+});
+
+test('confirm tokenizes a decision whose value is hex but occurrences are named colors', () => {
+  const dir = makeProject(':root {\n  --color-text: #ffffff;\n}\n', {
+    'a.css': 'a { color: white; }\n'
+  });
+  const graph = scan(dir);
+  const { patches, unmatched } = confirm(
+    [{ action: 'tokenize', value: '#ffffff', to: '--color-text' }],
+    graph,
+    dir
+  );
+  assert.equal(unmatched.length, 0, 'hex decision value must match white occurrences');
+  assert.equal(patches.length, 1);
+  assert.equal(patches[0].after, 'a { color: var(--color-text); }');
+  cleanup();
+});

@@ -7,7 +7,7 @@
  * (same-line escape-hatch marker). Never writes files (spec §5.3).
  */
 
-import { parseSource, normalizeValue, isAlias } from './lib/parse.js';
+import { parseSource, normalizeLiteral, isAlias } from './lib/parse.js';
 import { readVocab } from './vocab.js';
 
 const LANG_EXT = {
@@ -68,7 +68,7 @@ export function preflight(opts) {
     vocabInfo.tokenCount = tokens.length;
     for (const t of tokens) {
       if (isAlias(t.value)) continue;
-      const key = normalizeValue(t.value);
+      const key = normalizeLiteral(t.value);
       if (key && !valueToToken.has(key)) valueToToken.set(key, t.name);
     }
   }
@@ -86,7 +86,7 @@ export function preflight(opts) {
       });
       continue;
     }
-    const key = normalizeValue(lit.normalized);
+    const key = normalizeLiteral(lit.normalized);
     const token = valueToToken.get(key);
     if (token) {
       literals.push({

@@ -70,8 +70,11 @@ declare function isNumericIndex(value: string): boolean;
 /** Normalize a value for comparison (lowercase, trim, collapse). */
 declare function normalizeValue(value: string): string;
 
+/** Normalize a literal for matching: named colors map to hex, others go through normalizeValue. */
+declare function normalizeLiteral(value: string): string;
+
 export {
   parseCss, parseHtml, parseJs, parseSource,
   resolveVar, resolveValue, classify, refsIn, themesIn, findVarRefs,
-  normalizeValue, isAlias, isKeyword, isNumericIndex
+  normalizeValue, normalizeLiteral, isAlias, isKeyword, isNumericIndex
 };

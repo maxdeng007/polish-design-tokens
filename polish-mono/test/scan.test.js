@@ -78,3 +78,22 @@ test('scan collects literals into the graph with a summary count', async (t) => 
   assert.deepEqual(fff.map(l => l.file).sort(), ['a.css', 'b.css']);
   assert.equal(graph.literals.find(l => l.value === '8px').kind, 'space');
 });
+
+test('scan does not flag white and its hex equivalent as a conflict', (t) => {
+  const dir = makeDir(t, {
+    'a.css': ':root { --c1: white; }\n.a { --c1: #ffffff; }\n'
+  });
+  const graph = scan(dir);
+  const c1 = graph.conflicts.find(c => c.name === '--c1');
+  assert.equal(c1, undefined, 'white / #ffffff are the same value after normalization');
+});
+
+test('scan still flags genuinely different colors as conflicts', (t) => {
+  const dir = makeDir(t, {
+    'a.css': ':root { --c1: white; }\n.a { --c1: #000000; }\n'
+  });
+  const graph = scan(dir);
+  const c1 = graph.conflicts.find(c => c.name === '--c1');
+  assert.ok(c1, 'white / #000000 must remain a conflict');
+  assert.equal(c1.variants.length, 2);
+});

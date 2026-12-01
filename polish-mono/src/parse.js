@@ -8,5 +8,5 @@
 export {
   parseCss, parseHtml, parseJs, parseSource,
   resolveVar, resolveValue, classify, refsIn, themesIn, findVarRefs,
-  normalizeValue, isAlias, isKeyword, isNumericIndex
+  normalizeValue, normalizeLiteral, isAlias, isKeyword, isNumericIndex
 } from './lib/parse.js';

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSource, normalizeValue } from '../src/parse.js';
+import { parseSource, normalizeValue, normalizeLiteral } from '../src/parse.js';
 
 test('parseCss: whitelisted property collects scalar literal', () => {
   const r = parseSource('a{color:#fff}', 'a.css');
@@ -147,3 +147,29 @@ test('parseJs: camelCase keys outside the literal whitelist are not collected', 
   assert.equal(r.literals.length, 0);
 });
 
+
+test('normalizeLiteral: basic named colors map to their hex equivalent', () => {
+  assert.equal(normalizeLiteral('white'), '#ffffff');
+  assert.equal(normalizeLiteral('WHITE'), '#ffffff');
+  assert.equal(normalizeLiteral('  black '), '#000000');
+  assert.equal(normalizeLiteral('red'), '#ff0000');
+});
+
+test('normalizeLiteral: non-named values fall through to normalizeValue', () => {
+  assert.equal(normalizeLiteral('#fff'), normalizeValue('#fff'));
+  assert.equal(normalizeLiteral('rgb(255 255 255)'), normalizeValue('rgb(255 255 255)'));
+  assert.equal(normalizeLiteral('8px'), '8px');
+});
+
+test('normalizeLiteral: unmapped named colors keep the global behavior', () => {
+  assert.equal(normalizeLiteral('rebeccapurple'), 'rebeccapurple');
+});
+
+test('normalizeLiteral: undefined and empty input are safe', () => {
+  assert.equal(normalizeLiteral(''), normalizeValue(''));
+  assert.equal(normalizeLiteral(undefined), normalizeValue(undefined));
+});
+
+test('normalizeLiteral: global normalizeValue keeps its old semantics for named colors', () => {
+  assert.equal(normalizeValue('white'), 'white');
+});

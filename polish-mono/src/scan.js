@@ -9,7 +9,7 @@
 
 import fs from 'fs';
 import path from 'path';
-import { parseSource, resolveValue, resolveVar, classify, normalizeValue, isAlias, isKeyword } from './lib/parse.js';
+import { parseSource, resolveValue, resolveVar, classify, normalizeLiteral, isAlias, isKeyword } from './lib/parse.js';
 
 const SCAN_EXT = new Set(['.css', '.scss', '.less', '.html', '.htm', '.jsx', '.tsx', '.js', '.ts', '.mjs', '.cjs', '.vue', '.svelte']);
 const SKIP_DIR = new Set(['node_modules', '.git', '.svn', 'dist', 'build', 'out', 'coverage', '.next', '.nuxt', '.cache', '__pycache__', '.venv', 'venv', '.idea', '.vscode', 'target']);
@@ -118,7 +118,7 @@ function scan(target, opts) {
       let bucket;
       if (isAlias(raw)) { key = raw.toLowerCase(); bucket = aliases; }
       else if (isKeyword(raw)) { key = raw.toLowerCase(); bucket = keywords; }
-      else { key = normalizeValue(raw); bucket = buckets; }
+      else { key = normalizeLiteral(raw); bucket = buckets; }
       if (!key) continue;
       if (!bucket.has(key)) bucket.set(key, []);
       bucket.get(key).push(d);

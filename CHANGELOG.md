@@ -8,6 +8,21 @@ new capabilities bump the minor version, fixes and polish bump the patch version
 
 ## [Unreleased]
 
+## [1.13.5] - 2026-12-01
+
+### Fixed
+
+- **Named-color decisions are applied by `polish confirm`** — v1.13.4 mapped
+  basic named colors to hex when collecting literals, but the tokenize
+  matching path still compared with the global `normalizeValue`, so a
+  decision for `white` never matched occurrences collected as `white`
+  (normalized to `#ffffff`): the run reported `partial`, exited 1, and left
+  the source unchanged. A new `normalizeLiteral` helper combines the
+  named-color map with the global normalizer, and every literal-vs-value
+  comparison point (confirm, preflight, cross, scan) now uses it, so
+  decisions and occurrences match regardless of which form the source uses.
+  The global `normalizeValue` semantics are unchanged.
+
 ## [1.13.4] - 2026-12-01
 
 ### Fixed

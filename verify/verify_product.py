@@ -5,7 +5,7 @@ productization plan (P0: v1.11.1, P1: v1.12.0, P2: v1.13.0).
 
 Usage:
     python3 verify_product.py                  # npm latest
-    python3 verify_product.py 1.13.4
+    python3 verify_product.py 1.13.5
     python3 verify_product.py --src /path/to/polish-mono
 
 Covers the product-level surface:
@@ -298,6 +298,25 @@ def verify(pkg, results, repo_root):
                   bool(nc_entry) and nc_entry.get("normalized") == "#ffffff",
                   f"entry={nc_entry.get('value')}→{nc_entry.get('normalized')}")
 
+    # --- v1.13.5: named-color decisions tokenize -------------------------
+    # v1.13.4 mapped named colors to hex at collection time but confirm
+    # still compared with the global normalizeValue, so a `white` decision
+    # never matched its occurrences: partial apply, exit 1, source unchanged.
+    dir_nc2 = work / "namedcolors-confirm"
+    dir_nc2.mkdir()
+    (dir_nc2 / "a.css").write_text(
+        "a { color: white; }\nb { color: white; }\n",
+        encoding="utf-8")
+    p_nc2_init = run(cli + ["init", str(dir_nc2), "--summary"], cwd=work)
+    p_nc2_confirm = run(cli + ["confirm", str(dir_nc2 / "tokens.seed.json"),
+                               f"--target={dir_nc2}", "--summary"], cwd=work)
+    nc2_css = (dir_nc2 / "a.css").read_text(encoding="utf-8")
+    results.check("E2E: named-color decisions tokenize",
+                  p_nc2_init.returncode == 0 and p_nc2_confirm.returncode == 0
+                  and "color: white" not in nc2_css,
+                  f"exit={p_nc2_init.returncode}/{p_nc2_confirm.returncode}; "
+                  f"css={nc2_css.strip()[:90]}")
+
     # --- P1: polish agent init — three platforms, one contract --------
     dir_agent = work / "agent-rules"
     dir_agent.mkdir()
@@ -394,7 +413,7 @@ def verify(pkg, results, repo_root):
 
     # --- version / CHANGELOG sync --------------------------------------
     version = pkg_json.get("version")
-    results.check("package version is 1.13.4 (v1.13.4 target)", version == "1.13.4", f"version={version}")
+    results.check("package version is 1.13.5 (v1.13.5 target)", version == "1.13.5", f"version={version}")
     exports = pkg_json.get("exports", {})
     subpath_types = all(
         isinstance(v, dict) and "types" in v and "default" in v
@@ -405,8 +424,8 @@ def verify(pkg, results, repo_root):
                   f"{[k for k, v in exports.items() if not (isinstance(v, dict) and 'types' in v)]}")
     changelog = (repo_root / "CHANGELOG.md").read_text(encoding="utf-8") \
         if (repo_root / "CHANGELOG.md").exists() else ""
-    results.check("CHANGELOG has a [1.13.4] entry", "## [1.13.4]" in changelog,
-                  "entry present" if "## [1.13.4]" in changelog else "entry missing")
+    results.check("CHANGELOG has a [1.13.5] entry", "## [1.13.5]" in changelog,
+                  "entry present" if "## [1.13.5]" in changelog else "entry missing")
 
     print(f"\nworkdir: {work}")
     return work

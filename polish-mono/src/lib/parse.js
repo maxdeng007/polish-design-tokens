@@ -931,6 +931,17 @@ function normalizeValue(value) {
 }
 
 /**
+ * Normalize a literal value for matching: the basic named colors map to
+ * their hex equivalent, every other value goes through normalizeValue.
+ * Used at every literal-vs-value comparison point so a decision collected
+ * as `white` still matches an occurrence scanned as `#ffffff`.
+ */
+function normalizeLiteral(value) {
+  const lower = String(value || '').trim().toLowerCase();
+  return NAMED_COLOR_HEX.get(lower) ?? normalizeValue(value);
+}
+
+/**
  * Extract literal occurrences from one declaration value. Functional color
  * notations (rgb/rgba/hsl/hsla) are matched whole first — they may contain
  * internal spaces that the component split below would break apart. The
@@ -956,7 +967,7 @@ function extractLiterals(prop, value, ctx) {
   if (FUNC_COLOR_RE.test(raw)) {
     out.push({
       value: raw,
-      normalized: normalizeValue(raw),
+      normalized: normalizeLiteral(raw),
       kind,
       property: kebab,
       selector: ctx.selector || null,
@@ -970,9 +981,7 @@ function extractLiterals(prop, value, ctx) {
         NAMED_COLORS.has(component.toLowerCase()) || DIMENSION_RE.test(component)) {
       out.push({
         value: component,
-        normalized: NAMED_COLOR_HEX.has(component.toLowerCase())
-          ? NAMED_COLOR_HEX.get(component.toLowerCase())
-          : normalizeValue(component),
+        normalized: normalizeLiteral(component),
         kind,
         property: kebab,
         selector: ctx.selector || null,
@@ -995,7 +1004,7 @@ export {
   parseCss, parseHtml, parseJs, parseSfc, parseSource,
   maskLexicalJs,
   resolveVar, resolveValue, classify, refsIn, themesIn, findVarRefs,
-  normalizeValue, isAlias, isKeyword, isNumericIndex,
+  normalizeValue, normalizeLiteral, isAlias, isKeyword, isNumericIndex,
   LITERAL_PROPS, normalizeProp
 };
 
