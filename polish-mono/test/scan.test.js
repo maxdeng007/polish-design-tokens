@@ -125,3 +125,15 @@ test('scan skips a generated report passed as a direct file target', (t) => {
   assert.deepEqual(graph.files, []);
   assert.equal(graph.declarations.length, 0);
 });
+test('scan treats unquoted setProperty values as dynamic declarations', (t) => {
+  const dir = makeDir(t, {
+    'app.js': "cell.style.setProperty('--correlation-strength', String(Math.abs(value)));\n",
+    'styles.css': '.x { opacity: calc(var(--correlation-strength) * 0.14); }\n'
+  });
+  const graph = scan(dir);
+  const decl = graph.declarations.find(d => d.name === '--correlation-strength');
+  assert.ok(decl, 'dynamic setProperty should declare the custom property');
+  assert.equal(decl.dynamic, true);
+  assert.equal(decl.origin, 'js-setproperty');
+  assert.ok(!graph.dangling.some(d => d.name === '--correlation-strength'), 'dynamic token must not be dangling');
+});

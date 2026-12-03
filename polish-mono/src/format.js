@@ -105,16 +105,26 @@ export function formatAudit(report, opts = {}) {
     return lines.join('\n');
   }
 
-  lines.push(`Found ${findings.length} finding${findings.length === 1 ? '' : 's'}:`);
+  const literalCount = findings.filter(f => f.id === 'literal-cluster').length;
+  const otherCount = findings.length - literalCount;
+  if (literalCount && otherCount) {
+    lines.push(`Found ${findings.length} findings (${literalCount} token candidate${literalCount === 1 ? '' : 's'}):`);
+  } else if (literalCount) {
+    lines.push(`Found ${literalCount} token candidate${literalCount === 1 ? '' : 's'}:`);
+  } else {
+    lines.push(`Found ${findings.length} finding${findings.length === 1 ? '' : 's'}:`);
+  }
   lines.push('');
 
   const byType = countByType(findings);
   for (const [type, info] of Object.entries(byType)) {
-    const label = info.autoFixable
-      ? c(ANSI.green, '[Safe to auto-fix]')
-      : info.severity === 'error'
-        ? c(ANSI.red, '[Needs engineering]')
-        : c(ANSI.yellow, '[Needs a decision]');
+    const label = type === 'literal-cluster'
+      ? c(ANSI.blue, '[Token candidates]')
+      : info.autoFixable
+        ? c(ANSI.green, '[Safe to auto-fix]')
+        : info.severity === 'error'
+          ? c(ANSI.red, '[Needs engineering]')
+          : c(ANSI.yellow, '[Needs a decision]');
     const typeName = cSeverity(info.severity, type);
     lines.push(`  ${label} ${info.count} ${typeName}`);
   }
@@ -127,8 +137,13 @@ export function formatAudit(report, opts = {}) {
     lines.push('');
     pushPipelineNextSteps(lines, reportTarget(report), canonical);
   } else {
-    lines.push(c(ANSI.yellow, 'No automatic fixes available — all findings need a decision.'));
-    lines.push(`Review decisions: polish report ${shellQuote(reportTarget(report))}`);
+    if (literalCount) {
+      lines.push(c(ANSI.yellow, 'No automatic fixes available — these are token candidates for review.'));
+      lines.push(`Draft tokens: polish seed ${shellQuote(reportTarget(report))}`);
+    } else {
+      lines.push(c(ANSI.yellow, 'No automatic fixes available — all findings need a decision.'));
+      lines.push(`Review decisions: polish report ${shellQuote(reportTarget(report))}`);
+    }
   }
 
   return lines.join('\n');

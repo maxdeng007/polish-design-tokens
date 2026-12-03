@@ -5,7 +5,7 @@ github: https://github.com/maxdeng007/polish-design-tokens
 description: 审计并修复 AI 生成页面中的设计令牌问题。当用户要求检查/审计设计令牌、清理页面中硬编码的颜色/间距/字号等值、让 AI 生成的 CSS/JSX 样式可维护、把重复字面值提取为 CSS 变量（tokens）、或要求"把页面令牌化/迁移到设计令牌"时使用。也适用于用户抱怨 AI 生成的样式散乱、值到处硬编码、想统一收口为 tokens.css 的场景。
 metadata:
   author: maxdeng007
-  version: 2.0.0
+  version: 2.0.1
   display_name: "Polish（设计令牌审计与修复）"
 ---
 

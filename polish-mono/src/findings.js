@@ -69,9 +69,9 @@ const FINDING_META = {
     priority: 6,
     classification: 'judgmental',
     title: 'Namespace Inconsistency',
-    summary: 'Multiple naming families coexist (e.g. --color-* and --bg-*).',
-    why: 'Inconsistent naming conventions make tokens harder to find and reason about. They also suggest an unclear token taxonomy, which slows down maintenance.',
-    fix: 'Unify naming under a single convention so token names follow a predictable pattern.'
+    summary: 'Multiple unrecognized namespace prefixes coexist.',
+    why: 'When unrelated prefixes are mixed without a clear convention, tokens become harder to find and reason about. Intentional semantic families are normal and are not flagged.',
+    fix: 'If these prefixes are intentional, document the taxonomy. Otherwise unify naming under a consistent prefix or alias the outliers.'
   },
   hardcoded: {
     id: 'hardcoded',

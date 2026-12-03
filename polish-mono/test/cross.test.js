@@ -321,21 +321,38 @@ test('cross does not treat ordinary token categories as competing namespaces', (
   });
 });
 
-test('cross still flags a custom color family competing with --color-*', () => {
+test('cross does not flag semantic color roles as competing namespaces', () => {
   withTempProject({
     'tokens.css': ':root {\n  --color-primary: #3366ff;\n  --bg-primary: #3366ff;\n}\n.a { color: var(--color-primary); background: var(--bg-primary); }\n'
   }, (dir) => {
     const report = cross(scan(dir));
-    const ns = report.findings.find(f => f.id === 'namespace');
-    assert.ok(ns, 'custom color family should be flagged against the color category');
-    assert.ok(ns.evidence.some(e => e.family === 'bg'));
-    assert.ok(ns.evidence.some(e => e.family === 'color'));
+    assert.equal(report.findings.find(f => f.id === 'namespace'), undefined);
   });
 });
 
-test('cross allows one custom namespace when it does not overlap category kinds', () => {
+test('cross flags multiple unrecognized namespace prefixes', () => {
   withTempProject({
-    'tokens.css': ':root {\n  --space-sm: 8px;\n  --brand-primary: #3366ff;\n}\n.a { padding: var(--space-sm); color: var(--brand-primary); }\n'
+    'tokens.css': ':root {\n  --nm-primary: #3366ff;\n  --widget-primary: #3366ff;\n}\n.a { color: var(--nm-primary); background: var(--widget-primary); }\n'
+  }, (dir) => {
+    const report = cross(scan(dir));
+    const ns = report.findings.find(f => f.id === 'namespace');
+    assert.ok(ns, 'two unknown prefixes should be flagged');
+    assert.ok(ns.evidence.some(e => e.family === 'nm'));
+    assert.ok(ns.evidence.some(e => e.family === 'widget'));
+  });
+});
+
+test('cross allows one unrecognized namespace prefix', () => {
+  withTempProject({
+    'tokens.css': ':root {\n  --space-sm: 8px;\n  --widget-primary: #3366ff;\n}\n.a { padding: var(--space-sm); color: var(--widget-primary); }\n'
+  }, (dir) => {
+    const report = cross(scan(dir));
+    assert.equal(report.findings.find(f => f.id === 'namespace'), undefined);
+  });
+});
+test('cross does not flag a semantic token taxonomy as a namespace problem', () => {
+  withTempProject({
+    'tokens.css': ':root {\n  --bg: #f4f5f2;\n  --surface: #fff;\n  --ink: #17201c;\n  --brand: #176b4d;\n  --buy: #c94b38;\n  --sell: #18845e;\n  --amber: #a56616;\n  --danger: #b43c35;\n}\n.a { color: var(--ink); background: var(--bg); border-color: var(--brand); }\n'
   }, (dir) => {
     const report = cross(scan(dir));
     assert.equal(report.findings.find(f => f.id === 'namespace'), undefined);

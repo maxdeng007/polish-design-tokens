@@ -23,7 +23,12 @@ const CATEGORY_FAMILIES = new Set([
   'easing', 'z', 'breakpoint', 'breakpoints', 'screen', 'screens', 'size',
   'gap', 'opacity', 'width', 'height', 'weight', 'leading', 'tracking',
   'elevation', 'motion', 'container', 'blur', 'inset', 'typography',
-  'layout', 'grid', 'flex', 'position'
+  'layout', 'grid', 'flex', 'position',
+  // Common semantic roles. These are intentional token categories, not
+  // competing namespace prefixes.
+  'bg', 'background', 'surface', 'ink', 'text', 'foreground', 'fg', 'muted',
+  'line', 'border', 'brand', 'primary', 'secondary', 'accent', 'buy', 'sell',
+  'success', 'warning', 'danger', 'error', 'info', 'amber'
 ]);
 
 /** Split a selector into its component classes so we can spot state modifiers. */
@@ -286,7 +291,9 @@ function cross(graph, observation, options) {
     // A family that accounts for >30% of all dangling refs is a cluster:
     // likely one generator's systematic gap, not N independent bugs.
     const threshold = danglingList.length * 0.3;
-    const clusteredFam = [...byFamily.entries()].find(([, ds]) => ds.length > threshold);
+    const clusteredFam = danglingList.length > 1
+      ? [...byFamily.entries()].find(([, ds]) => ds.length > 1 && ds.length > threshold)
+      : null;
 
     if (clusteredFam) {
       const [fam, ds] = clusteredFam;
@@ -356,36 +363,19 @@ function cross(graph, observation, options) {
 
   /* --------------------------------------------------------- namespace */
   const families = new Map();
-  const familyKinds = new Map();
   for (const d of graph.declarations) {
+    if (d.dynamic) continue; // per-element runtime variables are not a token taxonomy
     const fam = familyOf(d.name);
     if (!fam) continue;
     if (!families.has(fam)) families.set(fam, new Set());
     families.get(fam).add(d.name);
-    if (d.resolvedKind && d.resolvedKind !== 'other') {
-      if (!familyKinds.has(fam)) familyKinds.set(fam, new Set());
-      familyKinds.get(fam).add(d.resolvedKind);
-    }
   }
 
+  // Only flag multiple unrecognized prefixes. Semantic roles such as
+  // --brand-*, --surface-*, --buy-* are a taxonomy, not competing namespaces.
   const customFamilies = [...families.keys()].filter(f => !CATEGORY_FAMILIES.has(f));
-  const flaggedFamilies = new Set(customFamilies);
-
-  // A single custom family next to category families is only a namespace
-  // problem when it overlaps a category's value kind (e.g. --bg-* colours
-  // alongside --color-*). Multiple custom families are always worth review.
-  if (customFamilies.length === 1) {
-    const custom = customFamilies[0];
-    const customKinds = familyKinds.get(custom) || new Set();
-    for (const category of families.keys()) {
-      if (!CATEGORY_FAMILIES.has(category)) continue;
-      const categoryKinds = familyKinds.get(category) || new Set();
-      if ([...customKinds].some(k => categoryKinds.has(k))) flaggedFamilies.add(category);
-    }
-  }
-
-  if (flaggedFamilies.size > 1) {
-    const flagged = [...flaggedFamilies];
+  if (customFamilies.length > 1) {
+    const flagged = customFamilies;
     push({
       id: 'namespace',
       severity: severityOf('namespace'),
@@ -398,7 +388,7 @@ function cross(graph, observation, options) {
         const loc = declMap.get(sample) || {};
         return { family: f, tokens: [...names].slice(0, 6), count: names.size, file: loc.file, line: loc.line };
       }),
-      suggestion: 'Choose one or two naming families as the primary system, and demote the rest to aliases or phase them out.'
+      suggestion: 'If these prefixes are intentional, document the taxonomy; otherwise unify them under one convention or alias the outliers.'
     });
   }
 
@@ -494,6 +484,7 @@ function cross(graph, observation, options) {
       evidence: [{
         value: c.value,
         normalized: c.normalized,
+        kind: c.kind,
         count: c.count,
         files: c.files,
         suggestedName: c.suggestedName,

@@ -74,6 +74,12 @@ function renderEvidence(ev) {
   if (ev.names) {
     parts.push(`tokens ${esc(ev.names.join(' = '))}`);
   }
+  if (Array.isArray(ev.files) && ev.files.length) {
+    parts.push(ev.files.map(f => {
+      const lines = Array.isArray(f.lines) ? f.lines.join(',') : '';
+      return `<code>${esc(f.file)}${lines ? ':' + esc(lines) : ''}</code>`;
+    }).join(' '));
+  }
   if (ev.primary && ev.secondary) {
     parts.push(`${esc(ev.primary)} ← ${esc(ev.secondary)}`);
   }
@@ -178,7 +184,7 @@ function renderFinding(finding) {
       : '');
 
   return `
-    <div class="card" data-severity="${esc(sevClass)}">
+    <div class="card" data-severity="${esc(sevClass)}" data-count="1">
       ${header}
       ${title}
       ${detail}
@@ -187,6 +193,59 @@ function renderFinding(finding) {
       ${guidance}
       ${decisionsHtml}
     </div>`;
+}
+
+/** Render literal-cluster findings as compact, collapsible tables by kind. */
+function renderLiteralGroups(findings) {
+  if (!findings.length) return '';
+  const groups = new Map();
+  for (const f of findings) {
+    const ev = (f.evidence && f.evidence[0]) || {};
+    const kind = ev.kind || 'other';
+    if (!groups.has(kind)) groups.set(kind, []);
+    groups.get(kind).push(f);
+  }
+
+  const labels = {
+    color: 'Color',
+    'font-size': 'Font size',
+    space: 'Spacing',
+    radius: 'Radius',
+    other: 'Other'
+  };
+  const order = ['color', 'font-size', 'space', 'radius', 'other'];
+  const sorted = [...groups.entries()].sort((a, b) => {
+    const ai = order.indexOf(a[0]);
+    const bi = order.indexOf(b[0]);
+    return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+  });
+
+  return sorted.map(([kind, items]) => {
+    const rows = items.map(f => {
+      const ev = (f.evidence && f.evidence[0]) || {};
+      const swatch = isHexColor(ev.value)
+        ? `<span class="swatch" style="background:${esc(ev.value)}"></span>`
+        : '';
+      const locations = (ev.files || [])
+        .map(file => `${file.file}:${(file.lines || []).join(',')}`)
+        .join(', ');
+      const confidence = ev.namingConfidence || 'low';
+      return `<tr>
+        <td>${swatch}<code>${esc(ev.value)}</code></td>
+        <td>${esc(ev.count)}</td>
+        <td><code>${esc(ev.suggestedName || '—')}</code> <span class="confidence confidence-${esc(confidence)}">${esc(confidence)}</span></td>
+        <td>${esc(locations)}</td>
+      </tr>`;
+    }).join('\n');
+
+    return `<details class="card literal-group" data-severity="info" data-count="${items.length}" data-finding-id="literal-cluster">
+      <summary>${esc(labels[kind] || kind)} token candidates (${items.length})</summary>
+      <table class="literal-table">
+        <thead><tr><th>Value</th><th>Uses</th><th>Suggested token</th><th>Locations</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </details>`;
+  }).join('\n');
 }
 
 /** Render the full HTML document. */
@@ -214,14 +273,29 @@ export function generateReport(report) {
     const sev = f.severity || 'info';
     if (bySev[sev]) bySev[sev].push(f);
   }
+  // Surface the most frequent informational token candidates first.
+  bySev.info.sort((a, b) => (b.evidence?.[0]?.count || 0) - (a.evidence?.[0]?.count || 0));
 
   const sections = ['error', 'warn', 'info']
     .filter(sev => bySev[sev].length > 0)
-    .map(sev => `
+    .map(sev => {
+      const items = bySev[sev];
+      if (sev !== 'info') {
+        return `
       <section class="severity-section severity-${sev}">
-        <h2>${sev} (${bySev[sev].length})</h2>
-        ${bySev[sev].map(renderFinding).join('\n')}
-      </section>`)
+        <h2>${sev} (${items.length})</h2>
+        ${items.map(renderFinding).join('\n')}
+      </section>`;
+      }
+      const nonLiteral = items.filter(f => f.id !== 'literal-cluster');
+      const literal = items.filter(f => f.id === 'literal-cluster');
+      return `
+      <section class="severity-section severity-${sev}">
+        <h2>${sev} (${items.length})</h2>
+        ${nonLiteral.map(renderFinding).join('\n')}
+        ${renderLiteralGroups(literal)}
+      </section>`;
+    })
     .join('\n');
 
   const cleanMessage = findings.length === 0
@@ -374,6 +448,15 @@ ${POLISH_REPORT_MARKER}
   .decision-loc { color: var(--muted); font-size: 0.8rem; font-family: 'SF Mono', 'Menlo', monospace; }
   .card-note { font-size: 0.8rem; color: var(--muted); font-style: italic; }
   .card-note code { background: var(--bg); padding: 0.1rem 0.3rem; border-radius: 3px; font-size: 0.78rem; }
+  .literal-group summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+  .literal-table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-size: 0.8rem; }
+  .literal-table th, .literal-table td { text-align: left; padding: 0.35rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .literal-table th { color: var(--muted); font-weight: 600; }
+  .literal-table td code { font-family: 'SF Mono', 'Menlo', monospace; }
+  .confidence { font-size: 0.7rem; color: var(--muted); }
+  .confidence-high { color: #166534; }
+  .confidence-medium { color: #92400e; }
+  .confidence-low { color: var(--muted); }
   .toolbar {
     position: sticky;
     top: 0;
@@ -531,6 +614,12 @@ ${POLISH_REPORT_MARKER}
     });
   }
 
+  function visibleFindingCount() {
+    return visibleCards().reduce(function(sum, card) {
+      return sum + Number(card.getAttribute('data-count') || 1);
+    }, 0);
+  }
+
   function visibleCheckedCheckboxes() {
     var checked = [];
     visibleCards().forEach(function(card) {
@@ -553,7 +642,7 @@ ${POLISH_REPORT_MARKER}
       );
       section.style.display = anyVisible ? '' : 'none';
     });
-    findingCount.textContent = 'Showing ' + visible.length + ' of ' + cards.length + ' findings';
+    findingCount.textContent = 'Showing ' + visibleFindingCount() + ' of ${findings.length} findings';
     filterEmpty.hidden = visible.length !== 0;
     updateCount();
   }
