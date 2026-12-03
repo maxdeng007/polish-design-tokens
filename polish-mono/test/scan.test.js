@@ -97,3 +97,31 @@ test('scan still flags genuinely different colors as conflicts', (t) => {
   assert.ok(c1, 'white / #000000 must remain a conflict');
   assert.equal(c1.variants.length, 2);
 });
+test('scan skips a polish-generated report even with a custom filename', (t) => {
+  const dir = makeDir(t, {
+    'tokens.css': ':root { --color-text: #111; }\n.a { color: var(--color-text); }\n',
+    'custom-report.html': '<!doctype html>\n<!-- polish:generated-report -->\n<style>:root { --report-only: #fff; }</style>\n'
+  });
+  const graph = scan(dir);
+  assert.deepEqual(graph.files, ['tokens.css']);
+  assert.ok(!graph.declarations.some(d => d.name === '--report-only'));
+});
+
+test('scan skips the legacy default report filename', (t) => {
+  const dir = makeDir(t, {
+    'tokens.css': ':root { --color-text: #111; }\n.a { color: var(--color-text); }\n',
+    'polish-report.html': '<!doctype html><style>:root { --legacy-report: #fff; }</style>\n'
+  });
+  const graph = scan(dir);
+  assert.deepEqual(graph.files, ['tokens.css']);
+  assert.ok(!graph.declarations.some(d => d.name === '--legacy-report'));
+});
+
+test('scan skips a generated report passed as a direct file target', (t) => {
+  const dir = makeDir(t, {
+    'audit.html': '<!doctype html>\n<!-- polish:generated-report -->\n<style>:root { --report-only: #fff; }</style>\n'
+  });
+  const graph = scan(path.join(dir, 'audit.html'));
+  assert.deepEqual(graph.files, []);
+  assert.equal(graph.declarations.length, 0);
+});

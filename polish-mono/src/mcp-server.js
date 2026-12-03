@@ -81,7 +81,7 @@ const toolDefinitions = [
   },
   {
     name: 'polish_audit',
-    description: 'Critique a directory for token problems and hardcoded literals — the audit that keeps AI-generated pages maintainable. Returns { findings, summary, graphSummary, observation }. Pass observation data to enable runtime-drift and hardcoded detection.',
+    description: 'Critique a directory for token problems and hardcoded literals — the audit that keeps AI-generated pages maintainable. Returns { findings, summary, graphSummary, observation }. Pass observation data to enable runtime-drift and hardcoded detection. Pass canonical to confirm secondary→primary token decisions for duplicate-value auto-fixes.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -90,6 +90,11 @@ const toolDefinitions = [
           type: 'array',
           items: { type: 'string' },
           description: 'Path fragments to skip during scan'
+        },
+        canonical: {
+          type: 'object',
+          description: 'Explicit secondary→primary token decisions for duplicate-value auto-fixes, e.g. {"--heading":"--text"}. Without this, the first declaration is only a suggestion and no automatic alias patch is produced.',
+          additionalProperties: { type: 'string' }
         },
         observation: {
           type: 'object',
@@ -184,7 +189,13 @@ const toolDefinitions = [
                     file: { type: 'string' },
                     line: { type: 'number' },
                     scope: { type: 'string' },
-                    selector: { type: 'string' }
+                    selector: { type: 'string' },
+                    value: { type: 'string' },
+                    names: { type: 'array', items: { type: 'string' } },
+                    primary: { type: 'string' },
+                    secondary: { type: 'string' },
+                    primaryConfirmed: { type: 'boolean' },
+                    canonical: { type: 'boolean' }
                   }
                 }
               },

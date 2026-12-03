@@ -56,7 +56,7 @@ function collector() {
 test('wizard runs full pipeline and applies patches', async () => {
   const dir = makeProject(':root {\n  --color-bg: #1a1a2e;\n  --color-bg-alt: #1a1a2e;\n}\n.hero {\n  background: var(--color-bg);\n  color: var(--color-bg-alt);\n}\n');
   const out = collector();
-  const prompt = scriptedPrompt(['', 'y', 'y', 'y']);
+  const prompt = scriptedPrompt(['', 'y', 'y', 'y', 'y']);
   const result = await runWizard({ target: dir, prompt, write: out.write });
 
   assert.equal(result.status, 'completed');
@@ -122,7 +122,7 @@ test('wizard stops after plan when user says no to patch generation', async () =
 test('wizard aborts at final apply confirmation', async () => {
   const dir = makeProject(':root {\n  --color-bg: #1a1a2e;\n  --color-bg-alt: #1a1a2e;\n}\n.hero {\n  background: var(--color-bg);\n  color: var(--color-bg-alt);\n}\n');
   const out = collector();
-  const prompt = scriptedPrompt(['', 'y', 'y', 'n']);
+  const prompt = scriptedPrompt(['', 'y', 'y', 'y', 'n']);
   const result = await runWizard({ target: dir, prompt, write: out.write });
 
   assert.equal(result.status, 'aborted');
@@ -174,10 +174,11 @@ test('wizard confirm step deletes orphan token when confirmed', async () => {
 test('wizard confirm step skips confirm when no judgmental findings', async () => {
   const dir = makeProject(':root {\n  --color-bg: #1a1a2e;\n  --color-bg-alt: #1a1a2e;\n}\n.hero {\n  background: var(--color-bg);\n  color: var(--color-bg-alt);\n}\n');
   const out = collector();
-  const prompt = scriptedPrompt(['', 'y', 'y', 'y']);
+  const prompt = scriptedPrompt(['', 'y', 'y', 'y', 'y']);
   const result = await runWizard({ target: dir, prompt, write: out.write });
 
   assert.equal(result.status, 'completed');
+  assert.ok(out.get().includes('canonical'));
   assert.ok(out.get().includes('No judgmental decisions needed'));
   cleanup();
 });
@@ -201,7 +202,7 @@ test('wizard quits at patch generation prompt', async () => {
 test('wizard quits at final apply prompt', async () => {
   const dir = makeProject(':root {\n  --color-bg: #1a1a2e;\n  --color-bg-alt: #1a1a2e;\n}\n.hero {\n  background: var(--color-bg);\n  color: var(--color-bg-alt);\n}\n');
   const out = collector();
-  const prompt = scriptedPrompt(['', 'y', 'y', 'q']);
+  const prompt = scriptedPrompt(['', 'y', 'y', 'y', 'q']);
   const result = await runWizard({ target: dir, prompt, write: out.write });
 
   assert.equal(result.status, 'quit');
@@ -241,7 +242,7 @@ test('wizard accepts ignore patterns', async () => {
   fs.writeFileSync(path.join(TMP_DIR, 'skipme', 'extra.css'), ':root {\n  --skip: #fff;\n}\n', 'utf8');
   const dir = makeProject(':root {\n  --color-bg: #1a1a2e;\n  --color-bg-alt: #1a1a2e;\n}\n.hero {\n  background: var(--color-bg);\n  color: var(--color-bg-alt);\n}\n');
   const out = collector();
-  const prompt = scriptedPrompt(['', 'y', 'y', 'y']);
+  const prompt = scriptedPrompt(['', 'y', 'y', 'y', 'y']);
   const result = await runWizard({ target: dir, ignore: ['skipme'], prompt, write: out.write });
 
   assert.equal(result.status, 'completed');
@@ -270,5 +271,18 @@ test('wizard treats empty input as yes for default-yes prompts', async () => {
 
   assert.equal(result.status, 'completed');
   assert.ok(result.applied > 0);
+  cleanup();
+});
+test('wizard applies a custom canonical chosen by the user', async () => {
+  const dir = makeProject(':root {\n  --color-bg: #1a1a2e;\n  --color-bg-alt: #1a1a2e;\n  --brand-bg: #1a1a2e;\n}\n.hero {\n  background: var(--color-bg);\n  color: var(--color-bg-alt);\n  border-color: var(--brand-bg);\n}\n');
+  const out = collector();
+  const prompt = scriptedPrompt(['', 'y', 'y', 'n', '--brand-bg', 'y']);
+  const result = await runWizard({ target: dir, prompt, write: out.write });
+
+  assert.equal(result.status, 'completed');
+  assert.ok(out.get().includes('canonical --brand-bg'));
+  const content = fs.readFileSync(path.join(dir, 'tokens.css'), 'utf8');
+  assert.ok(content.includes('--color-bg: var(--brand-bg)'));
+  assert.ok(content.includes('--color-bg-alt: var(--brand-bg)'));
   cleanup();
 });

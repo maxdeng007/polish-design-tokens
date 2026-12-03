@@ -11,7 +11,7 @@
  * @returns {Array} Ordered array of actions [{finding, action, type, priority, mechanical?}]
  */
 
-import { PRIORITY_ORDER, MECHANICAL_IDS, JUDGMENTAL_IDS, priorityOf, isMechanical, isJudgmental } from './findings.js';
+import { PRIORITY_ORDER, MECHANICAL_IDS, JUDGMENTAL_IDS, priorityOf, isMechanical, isAutoFixable, isJudgmental } from './findings.js';
 
 export function plan(findings) {
   const rankMap = new Map(PRIORITY_ORDER);
@@ -23,8 +23,9 @@ export function plan(findings) {
   });
 
   return sorted.map(f => {
-    const mech = isMechanical(f.id);
-    const judg = isJudgmental(f.id);
+    const known = isMechanical(f.id) || isJudgmental(f.id);
+    const mech = isAutoFixable(f);
+    const judg = known && !mech;
     const type = mech ? 'mechanical' : judg ? 'judgmental' : 'unknown';
 
     return {

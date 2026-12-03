@@ -5,6 +5,7 @@
  * @param {string} params.target - Directory path to scan
  * @param {string[]} [params.ignore] - Path fragments to skip
  * @param {object} [params.observation] - Optional runtime observation (from measure)
+ * @param {object} [params.canonical] - Explicit secondary→primary token map
  * @param {object} deps - Dependencies
  * @returns {Promise<object>} AuditReport with findings
  */
@@ -17,9 +18,10 @@ export async function polish_audit(params, deps) {
 
   const ignore = params.ignore || [];
   const observation = params.observation || null;
+  const options = params.canonical ? { canonical: params.canonical } : undefined;
 
   const graph = scan(target, { ignore });
-  const report = cross(graph, observation);
+  const report = cross(graph, observation, options);
 
   return {
     findings: report.findings || [],

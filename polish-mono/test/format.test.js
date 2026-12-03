@@ -31,17 +31,17 @@ test('formatAudit groups findings by type with mechanical/judgmental labels', ()
     target: { value: '/test' },
     summary: { declarations: 20, uniqueTokens: 10 },
     findings: [
-      { id: 'duplicate-value', severity: 'warn', title: 'Duplicate' },
-      { id: 'duplicate-value', severity: 'warn', title: 'Duplicate' },
+      { id: 'duplicate-value', severity: 'warn', title: 'Duplicate', evidence: [{ primaryConfirmed: true }] },
+      { id: 'duplicate-value', severity: 'warn', title: 'Duplicate', evidence: [{ primaryConfirmed: true }] },
       { id: 'conflict', severity: 'error', title: 'Conflict' },
       { id: 'hardcoded', severity: 'warn', title: 'Hardcoded' }
     ]
   };
   const out = formatAudit(report);
-  assert.ok(out.includes('Found 4 issues'));
-  assert.ok(out.includes('[Mechanical] 2 duplicate-value'));
-  assert.ok(out.includes('[Judgmental] 1 conflict'));
-  assert.ok(out.includes('[Judgmental] 1 hardcoded'));
+  assert.ok(out.includes('Found 4 findings'));
+  assert.ok(out.includes('[Safe to auto-fix] 2 duplicate-value'));
+  assert.ok(out.includes('[Needs engineering] 1 conflict'));
+  assert.ok(out.includes('[Needs a decision] 1 hardcoded'));
 });
 
 test('formatAudit shows auto-fixable count and next steps when mechanical fixes exist', () => {
@@ -49,15 +49,16 @@ test('formatAudit shows auto-fixable count and next steps when mechanical fixes 
     target: { value: '/test' },
     summary: { declarations: 5, uniqueTokens: 3 },
     findings: [
-      { id: 'duplicate-value', severity: 'warn', title: 'Dup' }
+      { id: 'duplicate-value', severity: 'warn', title: 'Dup', evidence: [{ primaryConfirmed: true }] }
     ]
   };
   const out = formatAudit(report);
-  assert.ok(out.includes('1 can be auto-fixed'));
+  assert.ok(out.includes('1 finding can be auto-fixed'));
   assert.ok(out.includes('Next steps'));
+  assert.ok(out.includes('polish audit /test > findings.json'));
   assert.ok(out.includes('polish plan findings.json'));
   assert.ok(out.includes('polish diff plan.json'));
-  assert.ok(out.includes('polish apply patches.json'));
+  assert.ok(out.includes('polish apply patches.json --target=/test'));
 });
 
 test('formatAudit shows no mechanical fix message when all are judgmental', () => {
@@ -69,7 +70,7 @@ test('formatAudit shows no mechanical fix message when all are judgmental', () =
     ]
   };
   const out = formatAudit(report);
-  assert.ok(out.includes('No mechanical fixes available'));
+  assert.ok(out.includes('No automatic fixes available'));
   assert.ok(!out.includes('polish plan findings.json'));
 });
 
@@ -89,7 +90,7 @@ test('formatAudit uses singular/plural correctly', () => {
     summary: { declarations: 1, uniqueTokens: 1 },
     findings: [{ id: 'conflict', severity: 'error', title: 'C' }]
   });
-  assert.ok(one.includes('Found 1 issue:'));
+  assert.ok(one.includes('Found 1 finding:'));
 
   const two = formatAudit({
     target: { value: '/test' },
@@ -99,7 +100,7 @@ test('formatAudit uses singular/plural correctly', () => {
       { id: 'orphan', severity: 'info', title: 'O' }
     ]
   });
-  assert.ok(two.includes('Found 2 issues:'));
+  assert.ok(two.includes('Found 2 findings:'));
 });
 
 test('formatAudit warns about missing tokens instead of claiming clean', () => {
@@ -155,7 +156,7 @@ test('formatFix uses preview wording for dry-run results', () => {
   const report = {
     target: { value: '/test' },
     summary: { declarations: 2, uniqueTokens: 2 },
-    findings: [{ id: 'duplicate-value', severity: 'warn', title: 'Dup' }]
+    findings: [{ id: 'duplicate-value', severity: 'warn', title: 'Dup', evidence: [{ primaryConfirmed: true }] }]
   };
   const result = { applied: [], failed: [], backupCount: 0, dryRun: true, patches: [{}] };
   const out = formatFix(report, result);
@@ -169,7 +170,7 @@ test('formatFix keeps apply wording when not a dry-run', () => {
   const report = {
     target: { value: '/test' },
     summary: { declarations: 2, uniqueTokens: 2 },
-    findings: [{ id: 'duplicate-value', severity: 'warn', title: 'Dup' }]
+    findings: [{ id: 'duplicate-value', severity: 'warn', title: 'Dup', evidence: [{ primaryConfirmed: true }] }]
   };
   const result = { applied: [{ file: 'a.css' }], failed: [], backupCount: 1 };
   const out = formatFix(report, result);
@@ -193,8 +194,8 @@ test('formatPlan shows actions ranked by priority with type labels', () => {
   ];
   const out = formatPlan(actions);
   assert.ok(out.includes('2 actions ranked by priority'));
-  assert.ok(out.includes('1. conflict (judgmental)'));
-  assert.ok(out.includes('5. duplicate-value (mechanical)'));
+  assert.ok(out.includes('1. conflict (needs a decision)'));
+  assert.ok(out.includes('5. duplicate-value (safe to auto-fix)'));
   assert.ok(out.includes('Conflict found'));
   assert.ok(out.includes('Duplicate value'));
 });
@@ -206,8 +207,8 @@ test('formatPlan shows mechanical and judgmental counts', () => {
     { priority: 7, mechanical: false, judgmental: true, finding: { id: 'hardcoded', title: 'H' } }
   ];
   const out = formatPlan(actions);
-  assert.ok(out.includes('Mechanical: 1'));
-  assert.ok(out.includes('Judgmental: 2'));
+  assert.ok(out.includes('Safe to auto-fix: 1'));
+  assert.ok(out.includes('Needs a decision: 2'));
 });
 
 test('formatPlan handles unknown type', () => {
@@ -382,7 +383,7 @@ test('color output is enabled when stdout is a TTY', () => {
     // Strip colors and verify the plain text is still correct
     const plain = stripAnsi(out);
     assert.ok(plain.includes('Token Audit Summary'));
-    assert.ok(plain.includes('Found 1 issue'));
+    assert.ok(plain.includes('Found 1 finding'));
   } finally {
     process.stdout.isTTY = originalIsTTY;
   }
@@ -415,9 +416,9 @@ test('formatAudit colors mechanical label green when TTY', () => {
     const out = formatAudit({
       target: { value: '/test' },
       summary: { declarations: 1, uniqueTokens: 1 },
-      findings: [{ id: 'duplicate-value', severity: 'warn', title: 'Dup' }]
+      findings: [{ id: 'duplicate-value', severity: 'warn', title: 'Dup', evidence: [{ primaryConfirmed: true }] }]
     });
-    assert.ok(out.includes('\x1b[32m[Mechanical]\x1b[0m'), 'mechanical label should be green');
+    assert.ok(out.includes('\x1b[32m[Safe to auto-fix]\x1b[0m'), 'safe-to-auto-fix label should be green');
   } finally {
     process.stdout.isTTY = originalIsTTY;
   }
@@ -476,10 +477,41 @@ test('formatPlan colors mechanical green and judgmental yellow when TTY', () => 
       { priority: 1, mechanical: false, judgmental: true, finding: { id: 'conflict', severity: 'error', title: 'C' } },
       { priority: 5, mechanical: true, judgmental: false, finding: { id: 'duplicate-value', severity: 'warn', title: 'D' } }
     ]);
-    assert.ok(out.includes('\x1b[33mjudgmental\x1b[0m'), 'judgmental label should be yellow');
-    assert.ok(out.includes('\x1b[32mmechanical\x1b[0m'), 'mechanical label should be green');
+    assert.ok(out.includes('\x1b[33mneeds a decision\x1b[0m'), 'needs-decision label should be yellow');
+    assert.ok(out.includes('\x1b[32msafe to auto-fix\x1b[0m'), 'safe-to-auto-fix label should be green');
     assert.ok(out.includes('\x1b[31mconflict\x1b[0m'), 'error id should be red');
   } finally {
     process.stdout.isTTY = originalIsTTY;
   }
+});
+test('formatAudit treats an unconfirmed duplicate canonical as needing a decision', () => {
+  const report = {
+    target: { value: '/test' },
+    summary: { declarations: 2, uniqueTokens: 2 },
+    findings: [{
+      id: 'duplicate-value',
+      severity: 'warn',
+      title: 'Duplicate',
+      evidence: [{ primary: '--bg', secondary: '--background', primaryConfirmed: false }]
+    }]
+  };
+  const out = formatAudit(report);
+  assert.ok(out.includes('[Needs a decision] 1 duplicate-value'));
+  assert.ok(!out.includes('can be auto-fixed'));
+  assert.ok(out.includes('No automatic fixes available'));
+});
+test('formatAudit next steps preserve explicit canonical decisions', () => {
+  const report = {
+    target: { value: '/tmp/my project' },
+    summary: { declarations: 2, uniqueTokens: 2 },
+    findings: [{
+      id: 'duplicate-value',
+      severity: 'warn',
+      title: 'Duplicate',
+      evidence: [{ primary: '--text', secondary: '--heading', primaryConfirmed: true }]
+    }]
+  };
+  const out = formatAudit(report, { canonical: { '--heading': '--text' } });
+  assert.ok(out.includes("polish audit '/tmp/my project' --canonical=--heading=--text > findings.json"));
+  assert.ok(out.includes("polish apply patches.json --target='/tmp/my project'"));
 });

@@ -37,7 +37,12 @@ jobs:
         run: |
           node -e "
           import('./src/index.js').then(async (m) => {
-            const { graph, findings, plan, patches } = m.runPipeline('../examples/walkthrough/demo-project');
+            const { graph, findings, plan, patches } = m.runPipeline(
+              '../examples/walkthrough/demo-project',
+              [],
+              null,
+              { canonical: { '--background': '--bg', '--nm-bg': '--bg', '--gold': '--accent' } }
+            );
             if (findings.length < 4) {
               console.error('Expected at least 4 findings, got ' + findings.length);
               process.exit(1);

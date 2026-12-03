@@ -60,6 +60,9 @@ export function generateDiffs(planItems) {
         // Each evidence entry is one group of names sharing the same color.
         // Patch: make the secondary name(s) alias the primary.
         for (const ev of f.evidence || []) {
+          // A suggested primary is not consent. Only an explicitly confirmed
+          // canonical mapping may produce an automatic alias patch.
+          if (ev.primaryConfirmed !== true && ev.canonical !== true) continue;
           const color = extractColor(ev.value || f.title + ' ' + (f.detail || ''));
           const primary = ev.primary;
           const secondary = ev.secondary;

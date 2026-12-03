@@ -18,6 +18,8 @@ import type {
   WizardOptions,
 } from './types.js';
 
+import type { CrossOptions } from './cross.js';
+
 // Re-export shared types for consumers.
 export type {
   TokenKind,
@@ -124,6 +126,7 @@ declare function audit(
   target: string,
   ignore?: string[],
   observation?: RuntimeObservation | null,
+  options?: CrossOptions,
 ): AuditReport;
 
 /**
@@ -134,6 +137,7 @@ declare function runPipeline(
   target: string,
   ignore?: string[],
   observation?: RuntimeObservation | null,
+  options?: CrossOptions,
 ): PipelineResult;
 
 // Generation-side integration (v1.11.0): vocab / instructions / preflight.

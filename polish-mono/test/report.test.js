@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { spawnSync } from 'child_process';
@@ -17,8 +18,8 @@ function makeProject(cssContent) {
   return TMP_DIR;
 }
 
-function runCli(args) {
-  return spawnSync(NODE, [BIN, ...args], { encoding: 'utf8' });
+function runCli(args, opts = {}) {
+  return spawnSync(NODE, [BIN, ...args], { encoding: 'utf8', cwd: TMP_DIR, ...opts });
 }
 
 function cleanup() {
@@ -32,6 +33,7 @@ test('polish report generates an HTML file', () => {
   const html = fs.readFileSync(path.join(dir, 'polish-report.html'), 'utf8');
   assert.ok(html.length > 0, 'HTML file should not be empty');
   assert.ok(html.includes('<html'), 'should contain HTML document');
+  assert.ok(html.includes('<!-- polish:generated-report -->'), 'should carry the generated-report marker');
   cleanup();
 });
 
@@ -252,5 +254,53 @@ test('polish report shows a no-tokens warning banner instead of a clean banner',
   const html = fs.readFileSync(path.join(dir, 'polish-report.html'), 'utf8');
   assert.ok(html.includes('No design tokens found'), 'should show the no-tokens warning');
   assert.ok(!html.includes('Your tokens are healthy'), 'must not show the clean banner when there are no tokens');
+  cleanup();
+});
+test('polish report defaults to the current working directory, not the target', () => {
+  const dir = makeProject(':root {\n  --text: #111827;\n  --heading: #111827;\n}\n');
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'polish-report-cwd-'));
+  try {
+    const result = runCli(['report', dir], { cwd: work });
+    assert.equal(result.status, 0, `CLI should succeed: ${result.stderr}`);
+    assert.ok(fs.existsSync(path.join(work, 'polish-report.html')), 'report should be written to cwd');
+    assert.ok(!fs.existsSync(path.join(dir, 'polish-report.html')), 'target should stay free of report artifacts');
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+    cleanup();
+  }
+});
+
+test('polish report does not change a subsequent audit', () => {
+  const dir = makeProject(':root {\n  --text: #111827;\n  --heading: #111827;\n  --unused: #fff;\n}\n');
+  const before = JSON.parse(runCli(['audit', dir]).stdout);
+  const report = runCli(['report', dir]);
+  assert.equal(report.status, 0, `report should succeed: ${report.stderr}`);
+  const after = JSON.parse(runCli(['audit', dir]).stdout);
+  assert.deepEqual(after.summary, before.summary, 'report must not change audit summary counts');
+  assert.deepEqual(after.findings, before.findings, 'report must not create new findings');
+  cleanup();
+});
+test('polish report shows decision roles and guidance', () => {
+  const dir = makeProject(':root {\n  --primary: #4f46e5;\n}\n.bad { color: var(--missing); }\n');
+  const result = runCli(['report', dir]);
+  assert.equal(result.status, 0, `CLI should succeed: ${result.stderr}`);
+  const html = fs.readFileSync(path.join(dir, 'polish-report.html'), 'utf8');
+  assert.ok(html.includes('safe to auto-fix'), 'summary should count automatic fixes');
+  assert.ok(html.includes('design decision'), 'summary should count design decisions');
+  assert.ok(html.includes('engineering review'), 'summary should count engineering reviews');
+  assert.ok(html.includes('Why this matters / how to decide'), 'cards should explain the decision');
+  cleanup();
+});
+
+test('polish report lets reviewers choose a canonical token for duplicate aliases', () => {
+  const dir = makeProject(':root {\n  --text: #111827;\n  --heading: #111827;\n}\n');
+  const result = runCli(['report', dir]);
+  assert.equal(result.status, 0, `CLI should succeed: ${result.stderr}`);
+  const html = fs.readFileSync(path.join(dir, 'polish-report.html'), 'utf8');
+  assert.ok(html.includes('class="canonical-select"'), 'duplicate groups should have a canonical selector');
+  assert.ok(html.includes('data-group-checkbox="dup-1"'), 'alias checkboxes should belong to the canonical group');
+  assert.ok(html.includes('canonicalSelects'), 'report script should synchronize canonical selectors');
+  assert.ok(html.includes('<option value="--text" selected>--text</option>'), 'suggested canonical should be selected');
+  assert.ok(html.includes('<option value="--heading">--heading</option>'), 'other tokens should be selectable');
   cleanup();
 });

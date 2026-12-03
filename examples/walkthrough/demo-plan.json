@@ -56,8 +56,8 @@
     "finding": {
       "id": "orphan",
       "severity": "warn",
-      "title": "4 tokens are declared but never referenced",
-      "detail": "Distribution by scope: root: 4. A common cause is a shared stylesheet being replaced by another page's variable system.",
+      "title": "5 tokens are declared but never referenced",
+      "detail": "Distribution by scope: root: 5. A common cause is a shared stylesheet being replaced by another page's variable system.",
       "evidence": [
         {
           "name": "--bg",
@@ -85,6 +85,15 @@
           ],
           "file": "src/tokens.css",
           "line": 8
+        },
+        {
+          "name": "--accent",
+          "declarations": 1,
+          "scopes": [
+            "root"
+          ],
+          "file": "src/tokens.css",
+          "line": 11
         },
         {
           "name": "--gold",
@@ -119,6 +128,7 @@
             "--nm-bg"
           ],
           "primary": "--bg",
+          "primaryConfirmed": true,
           "secondary": "--background",
           "primaryFile": "src/tokens.css",
           "primaryLine": 6,
@@ -133,6 +143,7 @@
             "--nm-bg"
           ],
           "primary": "--bg",
+          "primaryConfirmed": true,
           "secondary": "--nm-bg",
           "primaryFile": "src/tokens.css",
           "primaryLine": 6,
@@ -146,6 +157,7 @@
             "--gold"
           ],
           "primary": "--accent",
+          "primaryConfirmed": true,
           "secondary": "--gold",
           "primaryFile": "src/tokens.css",
           "primaryLine": 11,
@@ -153,7 +165,7 @@
           "secondaryLine": 12
         }
       ],
-      "suggestion": "Keep one canonical name per color and alias the rest to it, reducing guesswork about which one to use."
+      "suggestion": "Choose one canonical name per color, then alias the rest to it. The first declaration is only a suggestion until you confirm it."
     },
     "action": "review",
     "type": "mechanical",

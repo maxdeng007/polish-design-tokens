@@ -72,7 +72,7 @@ polish agent init [--claude] [--cursor] [--windsurf] [--target=dir] [--force]  #
 polish wizard [--target=dir] [--ignore=a,b]  # 带确认提示的引导式流水线
 polish audit  <target> [--ignore=a,b] [--summary]  # 扫描并输出发现
 polish check  <target> [--ignore=a,b]              # 健康检查：只读摘要，退出码 = 错误数
-polish fix    <target> [--ignore=a,b] [--dry-run]  # 一键修复：应用机械性补丁并备份
+polish fix    <target> [--ignore=a,b] [--dry-run] [--canonical=secondary=primary]  # 显式确认规范令牌后一键修复
 polish report <target> [--ignore=a,b] [--output=f] # 生成交互式 HTML 报告
 polish plan   <findings.json> [--summary]   # 把发现转换为有序操作清单
 polish diff   <plan.json> [--summary]       # 从计划生成机械性补丁
@@ -90,7 +90,7 @@ polish mcp                       # 启动 MCP 服务器（stdin/stdout JSON-RPC�
 
 `--summary` 输出人类可读的摘要而非原始 JSON。TTY 下发现按严重程度着色。
 
-**核心思路是机械/判断二分：** 13 类发现中只有 `duplicate-value` 会自动修复。其余全部摆到你面前并附清晰解释——决定权始终在你，绝不静默修补。
+**核心思路是机械/判断二分：** 13 类发现中只有 `duplicate-value` 可以自动修复，而且必须先由你显式确认规范令牌（`--canonical secondary=primary`、别名决策或向导）。第一个声明只是建议。其余全部摆到你面前并附清晰解释——决定权始终在你，绝不静默修补。
 
 ## Agent 集成
 
@@ -175,7 +175,7 @@ npm install polish-design-tokens --save-dev   # 作为项目依赖
 findings.json → [polish plan] → plan.json → [polish diff] → patches.json → [polish apply] → files
 ```
 
-- **计划** 把发现分为机械性（可自动修复）或判断性（需要决策），并按优先级排序。
+- **计划** 把发现分为机械性（所需规范决策已显式确认，可自动修复）或判断性（需要决策），并按优先级排序。
 - **补丁** 只为机械性项生成补丁。
 - **应用** 带备份保护执行——要么全做要么不做：失败的运行会回滚本次写入的所有文件。
 
@@ -207,9 +207,9 @@ const agentResult = await agentInit('./my-project', { platforms: ['claude', 'cur
 
 ## 能发现什么
 
-**机械性（由 `polish diff` + `polish apply` 自动修复）：**
+**机械性（确认规范令牌后由 `polish diff` + `polish apply` 自动修复）：**
 
-- **`duplicate-value`** —— 多个令牌名共用同一个值。修法：次级令牌别名到主令牌。
+- **`duplicate-value`** —— 多个令牌名共用同一个值。修法：次级令牌别名到显式确认的主令牌。若未通过 `--canonical`、别名决策或向导确认，则只保留建议，不生成补丁。
 
 **判断性（标记供人工审查）：** `conflict`、`dangling`、`orphan`、`namespace`、`hardcoded`、`runtime-drift`、`cascade-override`、`state-variation`、`theme-variation`、`dynamic-variable`、`literal-cluster`（重复字面量值——令牌候选，即 `polish seed` 的入口）。
 

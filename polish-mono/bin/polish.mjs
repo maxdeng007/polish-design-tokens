@@ -17,16 +17,24 @@ import { seed as runSeed } from '../src/seed.js';
 import { vocab, starterVocab } from '../src/vocab.js';
 import { instructions } from '../src/instructions.js';
 import { preflight } from '../src/preflight.js';
+import { POLISH_REPORT_FILENAME } from '../src/lib/artifacts.js';
 
 const USAGE = `polish — Make AI-generated pages maintainable
+
+Start here:
+  polish                        Guided wizard
+  polish check <target>         Read-only health check
+  polish report <target>        Shareable HTML decision report
+  polish fix <target> --dry-run Preview safe fixes
 
 Usage:
   polish                                  Launch the interactive wizard
   polish wizard [--target=dir] [--ignore=a,b]   Interactive guided pipeline
   polish audit  <target> [--ignore=a,b] [--summary]  Scan a directory and output findings
   polish check  <target> [--ignore=a,b]              Health check: read-only summary with exit code
-  polish fix    <target> [--ignore=a,b] [--dry-run]  One-shot fix: apply mechanical patches with backup
-  polish report <target> [--ignore=a,b] [--output=f] Generate interactive HTML report
+  polish fix    <target> [--ignore=a,b] [--dry-run] [--canonical=secondary=primary]
+                                           One-shot fix: apply mechanical patches with backup
+  polish report <target> [--ignore=a,b] [--output=f] Generate interactive HTML report (default: ./polish-report.html)
   polish plan   <findings.json> [--summary]          Convert findings into ordered action list
   polish diff   <plan.json> [--summary]              Generate mechanical patches from a plan
   polish apply  <patches.json> [--target=dir] [--summary]   Execute patches with backup protection
@@ -48,6 +56,9 @@ Usage:
 
 Flags:
   --summary     Print human-readable summary instead of JSON
+  --output=f    Output path for report or seed (report default: ./polish-report.html)
+  --canonical=secondary=primary
+                Confirm the canonical token for duplicate-value auto-fixes (repeatable)
   --install     Install missing optional dependencies (doctor only)
   --force       Overwrite existing files (seed, init, agent init)
   --mode=...    init mode: auto|generate|migrate|greenfield
@@ -105,6 +116,16 @@ async function main() {
   let claudeFlag = false;
   let cursorFlag = false;
   let windsurfFlag = false;
+  const canonical = {};
+  const addCanonical = (pair) => {
+    const idx = pair.indexOf('=');
+    if (idx <= 0 || idx === pair.length - 1) {
+      console.error(`Error: --canonical expects secondary=primary, got "${pair}"`);
+      process.exit(2);
+    }
+    canonical[pair.slice(0, idx)] = pair.slice(idx + 1);
+  };
+  const canonicalOptions = () => Object.keys(canonical).length ? { canonical } : undefined;
   const positional = [];
   for (let i = 1; i < args.length; i++) {
     if (args[i].startsWith('--ignore=')) {
@@ -132,6 +153,11 @@ async function main() {
       modeFlag = args[i].slice('--mode='.length);
     } else if (args[i].startsWith('--agent=')) {
       agentFlag = args[i].slice('--agent='.length);
+    } else if (args[i].startsWith('--canonical=')) {
+      addCanonical(args[i].slice('--canonical='.length));
+    } else if (args[i] === '--canonical') {
+      addCanonical(args[i + 1] || '');
+      i++;
     } else if (args[i] === '--claude') {
       claudeFlag = true;
     } else if (args[i] === '--cursor') {
@@ -157,10 +183,10 @@ async function main() {
     const target = resolve(positional[0] || '.');
     const ignore = ignoreFlag ? ignoreFlag.split(',').map(s => s.trim()).filter(Boolean) : [];
     const graph = scan(target, { ignore });
-    const report = cross(graph);
+    const report = cross(graph, null, canonicalOptions());
     if (summaryFlag) {
       const { formatAudit } = await import('../src/format.js');
-      console.log(formatAudit(report));
+      console.log(formatAudit(report, { canonical }));
     } else {
       console.log(JSON.stringify(report, null, 2));
     }
@@ -171,9 +197,9 @@ async function main() {
     const target = resolve(positional[0] || '.');
     const ignore = ignoreFlag ? ignoreFlag.split(',').map(s => s.trim()).filter(Boolean) : [];
     const graph = scan(target, { ignore });
-    const report = cross(graph);
+    const report = cross(graph, null, canonicalOptions());
     const { formatCheck } = await import('../src/format.js');
-    console.log(formatCheck(report));
+    console.log(formatCheck(report, { canonical }));
     const hasErrors = (report.findings || []).some(f => f.severity === 'error');
     process.exit(hasErrors ? 1 : 0);
   }
@@ -182,7 +208,7 @@ async function main() {
     const target = resolve(positional[0] || '.');
     const ignore = ignoreFlag ? ignoreFlag.split(',').map(s => s.trim()).filter(Boolean) : [];
     const graph = scan(target, { ignore });
-    const report = cross(graph);
+    const report = cross(graph, null, canonicalOptions());
     const findings = report.findings || [];
     const actions = plan(findings);
     const patches = generateDiffs(actions);
@@ -195,7 +221,7 @@ async function main() {
     }
 
     const { formatFix } = await import('../src/format.js');
-    console.log(formatFix(report, result));
+    console.log(formatFix(report, result, { canonical }));
     process.exit(result.failed.length > 0 ? 1 : 0);
   }
 
@@ -203,10 +229,10 @@ async function main() {
     const target = resolve(positional[0] || '.');
     const ignore = ignoreFlag ? ignoreFlag.split(',').map(s => s.trim()).filter(Boolean) : [];
     const graph = scan(target, { ignore });
-    const report = cross(graph);
+    const report = cross(graph, null, canonicalOptions());
     const { generateReport } = await import('../src/report.js');
     const html = generateReport(report);
-    const outFile = resolve(outputFlag || join(target, 'polish-report.html'));
+    const outFile = resolve(outputFlag || join(process.cwd(), POLISH_REPORT_FILENAME));
     writeFileSync(outFile, html, 'utf8');
     console.log(`Report written to ${outFile}`);
     process.exit(0);

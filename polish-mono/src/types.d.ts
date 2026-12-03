@@ -175,6 +175,10 @@ export interface FindingEvidence {
   line?: number;
   primary?: string;
   secondary?: string;
+  /** True only when the canonical primary was explicitly confirmed. */
+  primaryConfirmed?: boolean;
+  /** Manual override accepted by diff generation. */
+  canonical?: boolean;
   primaryFile?: string;
   primaryLine?: number;
   secondaryFile?: string;

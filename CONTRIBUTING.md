@@ -93,12 +93,15 @@ All tests must pass before a change is considered complete.
 
 ## Version bumps and release
 
-New feature → minor bump; fix/polish → patch bump. Update `CHANGELOG.md`
-with the change.
+New feature → minor bump; fix/polish → patch bump; breaking behavior change →
+major bump. Update `CHANGELOG.md` with the change, and keep `server.json` and
+`skills/polish/SKILL.md` version metadata in sync.
 
 Releases are fully tag-driven:
 
-1. Bump the version in `polish-mono/package.json` and update `CHANGELOG.md`.
+1. Bump the version in `polish-mono/package.json`, `polish-mono/package-lock.json`,
+   `polish-mono/server.json`, and `polish-mono/skills/polish/SKILL.md`; update
+   `CHANGELOG.md` with a breaking or non-breaking annotation.
 2. Commit the bump and push to `main`.
 3. Tag the release: `git tag v1.9.0 && git push github v1.9.0`.
 

@@ -24,7 +24,7 @@ Design tokens — CSS custom properties like `--color-primary` — are powerful 
 2. **Critique** — cross-reference declarations and references to find problems
 3. **Apply** — generate and execute patches for mechanical fixes, with backups
 
-**Important scope note:** of the 13 finding types polish detects, only `duplicate-value` is auto-fixed. The remaining 12 are flagged for human or agent review — polish tells you what's wrong, but the decision on how to fix it is yours.
+**Important scope note:** of the 13 finding types polish detects, only `duplicate-value` can be auto-fixed — and only after you explicitly confirm the canonical token (`--canonical secondary=primary`, an alias decision, or the wizard). The first declaration is only a suggestion; the remaining 12 are flagged for human or agent review.
 
 ## Why Not Stylelint or ESLint?
 
@@ -104,8 +104,9 @@ All four are optional. polish performs a complete token audit without any of the
 **For CLI users.** The standard four-step pipeline:
 
 ```bash
-# 1. Audit a project for token issues
-polish audit ./my-project --ignore=node_modules,dist > findings.json
+# 1. Audit a project for token issues.
+#    Add --canonical secondary=primary for each duplicate-value fix you approve.
+polish audit ./my-project --ignore=node_modules,dist --canonical=--secondary=--primary > findings.json
 
 # 2. Convert findings to a ranked plan
 polish plan findings.json > plan.json
@@ -117,6 +118,8 @@ polish diff plan.json > patches.json
 polish apply patches.json --target=./my-project
 ```
 
+Replace `--secondary=--primary` with real token names from your project. If you omit `--canonical`, `duplicate-value` stays a suggestion and no alias patch is generated. You can also confirm aliases in the interactive wizard or the HTML report.
+
 **Or just run `polish` with no arguments** to launch the interactive wizard — it walks you through all five steps with confirmation prompts, no JSON files or command flags to remember. See [Interactive Wizard](#interactive-wizard) below.
 
 **One-shot commands.** For quick, repeatable use without chaining JSON files:
@@ -125,17 +128,17 @@ polish apply patches.json --target=./my-project
 # Read-only health check — exit code 1 if errors found, ready for CI
 polish check ./my-project
 
-# One-shot fix — scans, applies mechanical patches with backup, reports the rest
-polish fix ./my-project
+# One-shot fix — scans, applies explicitly confirmed mechanical patches, reports the rest
+polish fix ./my-project --canonical=--secondary=--primary
 
 # Preview fixes without touching files
-polish fix ./my-project --dry-run
+polish fix ./my-project --canonical=--secondary=--primary --dry-run
 
 # Generate an interactive HTML report — open in any browser, check decisions
 polish report ./my-project
 ```
 
-`polish check` never modifies files — it's safe to run in CI, pre-commit hooks, or any time you want a quick token health snapshot. `polish fix` collapses the full audit → plan → diff → apply pipeline into a single command, applying only mechanical fixes and flagging judgmental issues for your review. `polish report` produces a self-contained HTML file you can share with designers — it color-codes findings by severity and includes checkboxes for simple decisions (delete an orphan token, alias a duplicate value); check them and download a `decisions.json` to feed into `polish confirm`.
+`polish check` never modifies files — it's safe to run in CI, pre-commit hooks, or any time you want a quick token health snapshot. `polish fix` collapses the full audit → plan → diff → apply pipeline into a single command, applying only fixes whose canonical token you explicitly confirmed and flagging the rest for review. `polish report` produces a self-contained HTML file you can share with designers — it color-codes findings by severity, explains why each decision matters, and includes canonical-token selectors plus checkboxes for simple decisions (delete an orphan token, alias a duplicate value); check them and download a `decisions.json` to feed into `polish confirm`.
 
 ## AI Agent Deployment
 
@@ -173,7 +176,7 @@ findings.json → [polish plan] → plan.json → [polish diff] → patches.json
 
 Takes findings (from `polish_audit`) and produces an ordered action queue. Each finding is classified as:
 
-- **Mechanical** — safe to auto-fix. No human decision needed.
+- **Mechanical** — safe to auto-fix because any required canonical decision was explicitly confirmed.
 - **Judgmental** — requires human judgment. Surfaced for manual review.
 
 Findings are ranked by priority:
@@ -184,7 +187,7 @@ Findings are ranked by priority:
 | 2 | `dangling` | Token referenced but never declared | Judgmental |
 | 3 | `runtime-drift` | Inconsistent token values across pages at runtime | Judgmental |
 | 4 | `orphan` | Declared but never referenced | Judgmental |
-| 5 | `duplicate-value` | Multiple token names sharing the same value | Mechanical |
+| 5 | `duplicate-value` | Multiple token names sharing the same value | Mechanical after canonical confirmation |
 | 6 | `namespace` | Multiple naming families coexist | Judgmental |
 | 7 | `hardcoded` | Raw color/space values used instead of token references | Judgmental |
 | 8 | `cascade-override` | CSS cascading produces unintended variation | Judgmental |
@@ -194,7 +197,7 @@ Findings are ranked by priority:
 | 12 | `tailwind-utility-var` | Tailwind v4 per-utility variables | Judgmental |
 | 13 | `literal-cluster` | The same literal value is used repeatedly across the project — a token candidate. | Judgmental |
 
-Only **mechanical** findings (`duplicate-value`) produce patches in the next phase.
+Only **mechanical** findings produce patches in the next phase. For `duplicate-value`, that means the canonical token was explicitly confirmed via `--canonical`, an alias decision, or the wizard; the first declaration is never used silently.
 
 ### 2. Diff — generate patches
 
@@ -205,7 +208,7 @@ Reads the plan and generates concrete patches for mechanical items only. Each pa
 - **before** / **after**: the exact text change
 - **reason**: human-readable explanation
 
-Patches for `duplicate-value` target the **secondary** token's location and alias it to the primary — never the primary itself (preventing self-referencing aliases).
+Patches for `duplicate-value` target the **secondary** token's location and alias it to the explicitly confirmed primary — never the primary itself (preventing self-referencing aliases).
 
 ### 3. Apply — execute with backup
 
@@ -226,7 +229,7 @@ polish                                 # Launch the interactive wizard
 polish wizard [--target=dir] [--ignore=a,b]  # Guided pipeline with confirmation prompts
 polish audit  <target> [--ignore=a,b] [--summary]  # Scan and output findings
 polish check  <target> [--ignore=a,b]              # Health check: read-only summary, exit code = errors
-polish fix    <target> [--ignore=a,b] [--dry-run]  # One-shot fix: apply mechanical patches with backup
+polish fix    <target> [--ignore=a,b] [--dry-run] [--canonical=secondary=primary]  # One-shot fix with explicit canonical consent
 polish report <target> [--ignore=a,b] [--output=f] # Generate interactive HTML report
 polish plan  <findings.json> [--summary]   # Convert findings to an ordered action list
 polish diff  <plan.json> [--summary]       # Generate mechanical patches from a plan
@@ -255,8 +258,8 @@ polish audit ./my-project --summary
 # Token Audit Summary
 # ...
 # Found 130 issues:
-#   [Judgmental] 10 conflict
-#   [Mechanical] 34 duplicate-value
+#   [Needs engineering] 10 conflict
+#   [Safe to auto-fix] 34 duplicate-value
 # ...
 ```
 
@@ -306,7 +309,7 @@ The same decisions can be collected interactively via the wizard's **Confirm** s
 **`polish report`** generates a self-contained, interactive HTML report — open it in any browser to review findings without touching the CLI or JSON. Findings are color-coded by severity and grouped into error/warn/info sections. Each card shows the finding type, file and line, evidence, and a suggestion; color values render with a swatch so you can see the color at a glance. Simple decisions (delete an orphan token, alias a duplicate value) get a checkbox — check the ones you agree with and click **Download** or **Copy decisions.json** to export them. The report shows the exact `polish confirm` command to run next, or you can hand `decisions.json` to an AI agent to apply.
 
 ```bash
-polish report ./my-project                       # Writes polish-report.html into the target
+polish report ./my-project                       # Writes ./polish-report.html (excluded from scans)
 polish report ./my-project --output=report.html   # Writes to a specific path
 polish report ./my-project --ignore=node_modules  # Skip directories
 ```
@@ -328,8 +331,8 @@ polish
 # Proceed to build an action plan? [Y/n/q] y
 #
 # Step 2: Plan
-#   10 judgmental actions (review recommended)
-#   34 mechanical actions (auto-fixable)
+#   Safe to auto-fix: 34
+#   Needs a decision: 10
 # Proceed to review decisions and generate patches? [Y/n/q] y
 #
 # Step 3: Confirm
@@ -425,10 +428,10 @@ const result = await apply(patches, './my-project');
 | Function | Signature | Description |
 |----------|-----------|-------------|
 | `extract` | `(target: string, ignore?: string[]) → DeclarationGraph` | Scan a directory for token declarations and references |
-| `audit` | `(target: string, ignore?: string[], observation?: RuntimeObservation) → AuditReport` | Scan + cross-reference to produce findings |
-| `runPipeline` | `(target: string, ignore?: string[], observation?: RuntimeObservation) → PipelineResult` | Full pipeline: extract → audit → plan → diff (no apply) |
+| `audit` | `(target: string, ignore?: string[], observation?: RuntimeObservation, options?: { canonical?: Record<string,string> }) → AuditReport` | Scan + cross-reference to produce findings |
+| `runPipeline` | `(target: string, ignore?: string[], observation?: RuntimeObservation, options?: { canonical?: Record<string,string> }) → PipelineResult` | Full pipeline: extract → audit → plan → diff (no apply) |
 | `scan` | `(target: string, opts?: { ignore?: string[] }) → DeclarationGraph` | Low-level scan, same as `extract` |
-| `cross` | `(graph: DeclarationGraph, observation?: RuntimeObservation) → AuditReport` | Judge findings from a declaration graph |
+| `cross` | `(graph: DeclarationGraph, observation?: RuntimeObservation, options?: { canonical?: Record<string,string> }) → AuditReport` | Judge findings from a declaration graph |
 | `measure` | `(docs?: unknown[]) → RuntimeObservation` | Normalize runtime observation data for audit |
 | `plan` | `(findings: Finding[]) → PlanAction[]` | Rank and classify findings into an action queue |
 | `generateDiffs` | `(planItems: PlanAction[]) → Patch[]` | Generate mechanical patches from a plan |
@@ -471,7 +474,7 @@ Files inside `node_modules`, `dist`, `build`, `.git`, `.next`, `.cache`, and oth
 All 10 MCP tools accept and return JSON. Key parameters:
 
 - **`polish_extract`** — `{ target: string, ignore?: string[] }` → `DeclarationGraph`
-- **`polish_audit`** — `{ target: string, ignore?: string[], observation?: object }` → `{ findings, summary, graphSummary, observation }`
+- **`polish_audit`** — `{ target: string, ignore?: string[], observation?: object, canonical?: Record<string,string> }` → `{ findings, summary, graphSummary, observation }`
 - **`polish_measure`** — `{ documents: unknown[] }` → `RuntimeObservation`
 - **`polish_plan`** — `{ findings: Finding[] }` → `{ plan, summary }`
 - **`polish_diff`** — `{ plan: PlanAction[], target?: string }` → `{ patches, preview }`
@@ -493,9 +496,9 @@ For most use cases — auditing a project's source, fixing mechanical issues, an
 
 ## What It Finds
 
-**Mechanical (auto-fixable by `polish diff` + `polish apply`):**
+**Mechanical (auto-fixable by `polish diff` + `polish apply` after canonical confirmation):**
 
-- **`duplicate-value`** — Two or more token names share the same value. Fix: make secondary tokens alias the primary.
+- **`duplicate-value`** — Two or more token names share the same value. Fix: make secondary tokens alias the explicitly confirmed primary. Without `--canonical`, an alias decision, or wizard confirmation, it remains a suggestion and produces no patch.
 
 **Judgmental (flagged for human review, no auto-patch):**
 
