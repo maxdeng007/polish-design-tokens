@@ -20,6 +20,26 @@ silently in the same release that deprecates it.
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-03
+
+**Non-breaking**
+
+### Fixed
+
+- **CLI argument handling** — `--output`, `--target`, and `--ignore` now accept
+  both `--flag=value` and `--flag value` forms. Missing/invalid scan targets
+  produce a concise error instead of an uncaught stack trace.
+- **Dynamic token definitions** — unquoted `setProperty('--token', expression)`
+  calls are recognized as declarations, so tokens set at runtime are no longer
+  reported as dangling.
+- **Namespace false positives** — intentional semantic families such as
+  `--brand-*`, `--surface-*`, `--buy-*`, and `--sell-*` are no longer treated
+  as competing namespaces. Only multiple unrecognized prefixes are flagged.
+- **Literal-cluster report output** — candidates are grouped into compact,
+  collapsible tables by kind and include file/line evidence instead of a long
+  list of repetitive cards. CLI summaries now call them “token candidates”
+  rather than generic findings.
+
 ### Documentation
 
 - **README upgrade guide** — added a 1.x → 2.0 comparison, explicit
@@ -658,7 +678,8 @@ behavior must pass an explicit canonical decision.
 - Findings translated to English; TypeScript type definitions added; automated
   tests and GitHub Actions CI workflow.
 
-[Unreleased]: https://github.com/maxdeng007/polish-design-tokens/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/maxdeng007/polish-design-tokens/compare/v2.0.1...HEAD
+[2.0.1]: https://github.com/maxdeng007/polish-design-tokens/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/maxdeng007/polish-design-tokens/compare/v1.13.6...v2.0.0
 [1.8.1]: https://github.com/maxdeng007/polish-design-tokens/compare/v1.8.0...v1.8.1
 [1.8.0]: https://github.com/maxdeng007/polish-design-tokens/compare/v1.7.2...v1.8.0

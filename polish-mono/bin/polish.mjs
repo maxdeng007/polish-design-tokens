@@ -93,6 +93,16 @@ function langFromFile(file) {
   return LANG_BY_EXT[extname(file).slice(1).toLowerCase()] || null;
 }
 
+/** Scan a CLI target, exiting with a concise message instead of a stack trace. */
+function scanOrExit(target, ignore = []) {
+  try {
+    return scan(target, { ignore });
+  } catch (e) {
+    console.error(`Error: cannot scan "${target}": ${e.message}`);
+    process.exit(1);
+  }
+}
+
 async function main() {
   const args = process.argv.slice(2);
 
@@ -130,10 +140,19 @@ async function main() {
   for (let i = 1; i < args.length; i++) {
     if (args[i].startsWith('--ignore=')) {
       ignoreFlag = args[i].slice('--ignore='.length);
+    } else if (args[i] === '--ignore') {
+      ignoreFlag = args[i + 1] || null;
+      i++;
     } else if (args[i].startsWith('--target=')) {
       targetFlag = args[i].slice('--target='.length);
+    } else if (args[i] === '--target') {
+      targetFlag = args[i + 1] || null;
+      i++;
     } else if (args[i].startsWith('--output=')) {
       outputFlag = args[i].slice('--output='.length);
+    } else if (args[i] === '--output') {
+      outputFlag = args[i + 1] || null;
+      i++;
     } else if (args[i] === '--summary') {
       summaryFlag = true;
     } else if (args[i] === '--install') {
@@ -182,7 +201,7 @@ async function main() {
   if (cmd === 'audit') {
     const target = resolve(positional[0] || '.');
     const ignore = ignoreFlag ? ignoreFlag.split(',').map(s => s.trim()).filter(Boolean) : [];
-    const graph = scan(target, { ignore });
+    const graph = scanOrExit(target, ignore);
     const report = cross(graph, null, canonicalOptions());
     if (summaryFlag) {
       const { formatAudit } = await import('../src/format.js');
@@ -196,7 +215,7 @@ async function main() {
   if (cmd === 'check') {
     const target = resolve(positional[0] || '.');
     const ignore = ignoreFlag ? ignoreFlag.split(',').map(s => s.trim()).filter(Boolean) : [];
-    const graph = scan(target, { ignore });
+    const graph = scanOrExit(target, ignore);
     const report = cross(graph, null, canonicalOptions());
     const { formatCheck } = await import('../src/format.js');
     console.log(formatCheck(report, { canonical }));
@@ -207,7 +226,7 @@ async function main() {
   if (cmd === 'fix') {
     const target = resolve(positional[0] || '.');
     const ignore = ignoreFlag ? ignoreFlag.split(',').map(s => s.trim()).filter(Boolean) : [];
-    const graph = scan(target, { ignore });
+    const graph = scanOrExit(target, ignore);
     const report = cross(graph, null, canonicalOptions());
     const findings = report.findings || [];
     const actions = plan(findings);
@@ -228,7 +247,7 @@ async function main() {
   if (cmd === 'report') {
     const target = resolve(positional[0] || '.');
     const ignore = ignoreFlag ? ignoreFlag.split(',').map(s => s.trim()).filter(Boolean) : [];
-    const graph = scan(target, { ignore });
+    const graph = scanOrExit(target, ignore);
     const report = cross(graph, null, canonicalOptions());
     const { generateReport } = await import('../src/report.js');
     const html = generateReport(report);
@@ -321,7 +340,7 @@ async function main() {
       }
     }
     const target = resolve(targetFlag || process.cwd());
-    const graph = scan(target);
+    const graph = scanOrExit(target);
     let patches;
     let unmatched = [];
     try {

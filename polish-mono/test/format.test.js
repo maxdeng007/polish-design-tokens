@@ -515,3 +515,17 @@ test('formatAudit next steps preserve explicit canonical decisions', () => {
   assert.ok(out.includes("polish audit '/tmp/my project' --canonical=--heading=--text > findings.json"));
   assert.ok(out.includes("polish apply patches.json --target='/tmp/my project'"));
 });
+test('formatAudit presents literal clusters as token candidates', () => {
+  const report = {
+    target: { value: '/test' },
+    summary: { declarations: 0, uniqueTokens: 0 },
+    findings: [
+      { id: 'literal-cluster', severity: 'info', title: '2 uses of #fff', evidence: [{ count: 2 }] },
+      { id: 'literal-cluster', severity: 'info', title: '3 uses of 8px', evidence: [{ count: 3 }] }
+    ]
+  };
+  const out = formatAudit(report);
+  assert.ok(out.includes('Found 2 token candidates:'));
+  assert.ok(out.includes('[Token candidates] 2 literal-cluster'));
+  assert.ok(out.includes('Draft tokens: polish seed /test'));
+});

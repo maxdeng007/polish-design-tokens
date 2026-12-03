@@ -215,7 +215,7 @@ test('polish report cards carry a data-severity attribute', () => {
   const result = runCli(['report', dir]);
   assert.equal(result.status, 0, `CLI should succeed: ${result.stderr}`);
   const html = fs.readFileSync(path.join(dir, 'polish-report.html'), 'utf8');
-  const card = html.match(/<div class="card" data-severity="warn">/);
+  const card = html.match(/<div class="card" data-severity="warn"[^>]*>/);
   assert.ok(card, 'duplicate-value cards should carry data-severity="warn"');
   cleanup();
 });
@@ -302,5 +302,24 @@ test('polish report lets reviewers choose a canonical token for duplicate aliase
   assert.ok(html.includes('canonicalSelects'), 'report script should synchronize canonical selectors');
   assert.ok(html.includes('<option value="--text" selected>--text</option>'), 'suggested canonical should be selected');
   assert.ok(html.includes('<option value="--heading">--heading</option>'), 'other tokens should be selectable');
+  cleanup();
+});
+test('polish report --output accepts a separate path argument', () => {
+  const dir = makeProject(':root {\n  --text: #111827;\n}\n.a { color: var(--text); }\n');
+  const outFile = path.join(TMP_DIR, 'separate-output.html');
+  const result = runCli(['report', dir, '--output', outFile]);
+  assert.equal(result.status, 0, `CLI should succeed: ${result.stderr}`);
+  assert.ok(fs.existsSync(outFile), 'report should be written to the separate --output path');
+  assert.ok(!fs.existsSync(path.join(dir, 'polish-report.html')), 'default report should not be written');
+  cleanup();
+});
+
+test('polish report shows file and line evidence for literal clusters', () => {
+  const dir = makeProject('a { color: #123456; }\nb { color: #123456; }\n');
+  const result = runCli(['report', dir]);
+  assert.equal(result.status, 0, `CLI should succeed: ${result.stderr}`);
+  const html = fs.readFileSync(path.join(dir, 'polish-report.html'), 'utf8');
+  assert.ok(html.includes('literal-cluster'), 'should include the literal cluster');
+  assert.ok(html.includes('tokens.css:1,2'), 'should show file and line evidence for the cluster');
   cleanup();
 });

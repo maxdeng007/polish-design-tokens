@@ -87,3 +87,20 @@ test('polish preflight with clean code exits 0', () => {
   assert.equal(report.clean, true);
   cleanup();
 });
+test('polish audit with a missing target exits cleanly without a stack trace', () => {
+  const missing = path.join(TMP_DIR, 'does-not-exist');
+  const { stdout, stderr, code } = runCli(['audit', missing, '--summary']);
+  assert.equal(code, 1);
+  assert.match(stderr, /cannot scan/);
+  assert.ok(!stderr.includes('node:fs'), 'should not print a Node stack trace');
+  assert.equal(stdout, '');
+});
+
+test('polish report accepts --ignore and --output as separate arguments', () => {
+  const dir = makeProject(':root {\n  --text: #111827;\n}\n');
+  const outFile = path.join(TMP_DIR, 'separate-flags.html');
+  const result = runCli(['report', dir, '--ignore', 'nothing', '--output', outFile]);
+  assert.equal(result.code, 0, result.stderr);
+  assert.ok(fs.existsSync(outFile));
+  cleanup();
+});

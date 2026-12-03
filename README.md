@@ -211,7 +211,7 @@ Findings are ranked by priority:
 | 3 | `runtime-drift` | Inconsistent token values across pages at runtime | Judgmental |
 | 4 | `orphan` | Declared but never referenced | Judgmental |
 | 5 | `duplicate-value` | Multiple token names sharing the same value | Mechanical after canonical confirmation |
-| 6 | `namespace` | Multiple naming families coexist | Judgmental |
+| 6 | `namespace` | Multiple unrecognized namespace prefixes coexist | Judgmental |
 | 7 | `hardcoded` | Raw color/space values used instead of token references | Judgmental |
 | 8 | `cascade-override` | CSS cascading produces unintended variation | Judgmental |
 | 9 | `state-variation` | Token values differ across component states | Judgmental |
@@ -532,7 +532,7 @@ For most use cases — auditing a project's source, fixing mechanical issues, an
 - **`hardcoded`** — Raw color or space values used directly instead of token references. Requires choosing the right token to map to. Detected only with runtime measurement (`measure()`); static scans won't produce it.
 - **`conflict`** — Same token name declared with different values. Requires choosing a canonical value.
 - **`cascade-override`** — Normal CSS cascading produces unintended value variation. Requires deciding whether to refactor or accept.
-- **`namespace`** — Multiple naming conventions coexist (e.g. `--color-*` and `--bg-*`). Requires unifying naming.
+- **`namespace`** — Multiple unrecognized namespace prefixes coexist. Intentional semantic families are ignored; document or unify the outliers.
 - **`orphan`** — Declared but never referenced. Requires deciding to remove or keep.
 - **`runtime-drift`** — Token values differ across pages when measured at runtime. Requires investigating the source. Detected only with runtime measurement (`measure()`); static scans won't produce it.
 - **`state-variation`** — Token values differ across component states (e.g., `:hover`, `:focus`). Requires deciding whether to split into separate tokens or accept the variation.

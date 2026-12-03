@@ -40,6 +40,8 @@ export interface Declaration {
   line: number;
   aliases: string[];
   origin?: DeclarationOrigin;
+  /** True when the declaration comes from a dynamic setProperty expression. */
+  dynamic?: boolean;
   resolved?: string | null;
   resolvedKind?: TokenKind;
   unresolvedRefs?: string[];
@@ -191,6 +193,7 @@ export interface FindingEvidence {
   family?: string;
   tokens?: string[];
   normalized?: string;
+  kind?: string;
   files?: Array<{ file: string; lines: number[] }>;
   suggestedName?: string;
 }

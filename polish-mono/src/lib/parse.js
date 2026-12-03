@@ -646,6 +646,23 @@ function parseHtml(text, file) {
         origin: 'js-setproperty'
       });
     }
+    const spDynamicRe = /setProperty\(\s*(["'])--([A-Za-z0-9_-]+)\1\s*,\s*(?!["'])[^)]+\)/g;
+    while ((o = spDynamicRe.exec(body))) {
+      declarations.push({
+        name: '--' + o[2],
+        raw: '',
+        kind: 'other',
+        scope: 'selector',
+        selector: null,
+        media: null,
+        themes: [],
+        file,
+        line: shift + spLineAt(o.index),
+        aliases: [],
+        origin: 'js-setproperty',
+        dynamic: true
+      });
+    }
   }
 
   return { declarations, references, literals };
@@ -695,6 +712,27 @@ function parseJs(text, file, opts) {
       line: spLineAt(m.index) + 1,
       aliases: refsIn(value),
       origin: 'js-setproperty'
+    });
+  }
+  // Dynamic custom-property definitions such as
+  // `el.style.setProperty('--strength', value)` declare a token even though
+  // the value is not a static string. Record the definition (without a value)
+  // so var(--strength) is not reported as dangling.
+  const spDynamicRe = /setProperty\(\s*(["'])--([A-Za-z0-9_-]+)\1\s*,\s*(?!["'])[^)]+\)/g;
+  while ((m = spDynamicRe.exec(codeText))) {
+    declarations.push({
+      name: '--' + m[2],
+      raw: '',
+      kind: 'other',
+      scope: 'selector',
+      selector: null,
+      media: null,
+      themes: [],
+      file,
+      line: spLineAt(m.index) + 1,
+      aliases: [],
+      origin: 'js-setproperty',
+      dynamic: true
     });
   }
   // CSS-context literals (style-object keys and setProperty args), found on the
