@@ -233,7 +233,7 @@ test('MCP wire-level round trip applies mechanical patches chained from audit', 
   // Chain in two batches: the audit result feeds the plan, the plan feeds the diff.
   const first = rpc([
     { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} },
-    { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'polish_audit', arguments: { target: dir } } }
+    { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'polish_audit', arguments: { target: dir, canonical: { '--background': '--bg' } } } }
   ]);
   const audit = JSON.parse(first.get(2).result.content[0].text);
 

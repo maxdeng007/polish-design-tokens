@@ -25,6 +25,31 @@ function c(code, text) {
   return useColor() ? code + text + ANSI.reset : text;
 }
 
+/** Group duplicate-value evidence into one canonical choice per value. */
+function duplicateCanonicalGroups(findings) {
+  const groups = new Map();
+  for (const f of findings || []) {
+    if (!f || f.id !== 'duplicate-value') continue;
+    for (const ev of f.evidence || []) {
+      const names = Array.isArray(ev.names) && ev.names.length
+        ? ev.names
+        : [ev.primary, ev.secondary].filter(Boolean);
+      if (names.length < 2) continue;
+      const key = `${ev.value || ''}|${names.join('|')}`;
+      if (!groups.has(key)) {
+        groups.set(key, {
+          value: ev.value || '',
+          names,
+          suggested: ev.primary || names[0],
+          secondaries: new Set()
+        });
+      }
+      if (ev.secondary) groups.get(key).secondaries.add(ev.secondary);
+    }
+  }
+  return [...groups.values()].map(g => ({ ...g, secondaries: [...g.secondaries] }));
+}
+
 /** Tri-state confirm: returns 'yes', 'no', or 'quit'. */
 async function askConfirm(prompt, question, defaultYes = true) {
   const suffix = defaultYes ? '[Y/n/q]' : '[y/N/q]';
@@ -155,7 +180,7 @@ export async function runWizard(opts = {}) {
     out('');
     out(c(ANSI.bold, 'Step 2 of 5 — Plan'));
     out('-------------------');
-    const actions = plan(report.findings || []);
+    let actions = plan(report.findings || []);
     out(formatPlan(actions));
     result.planActions = actions.length;
 
@@ -171,6 +196,7 @@ export async function runWizard(opts = {}) {
     out('--------------------');
     const judgmentalActions = actions.filter(a => a.judgmental);
     const confirmedPatches = [];
+    const canonical = {};
 
     if (judgmentalActions.length === 0) {
       out('No judgmental decisions needed.');
@@ -188,9 +214,42 @@ export async function runWizard(opts = {}) {
               out(c(ANSI.green, `  ✓ will delete ${ev.name}`));
             }
           }
+        } else if (f.id === 'duplicate-value') {
+          for (const group of duplicateCanonicalGroups([f])) {
+            const label = group.value ? `${group.value} (${group.names.join(' = ')})` : group.names.join(' = ');
+            const useSuggested = await askConfirm(
+              prompt,
+              `Alias ${group.secondaries.join(', ')} to suggested canonical ${group.suggested} for ${label}?`,
+              true
+            );
+            if (useSuggested === 'quit') { out(''); out('Quit. No changes were made.'); result.status = 'quit'; return result; }
+            let chosen = useSuggested === 'yes' ? group.suggested : '';
+            if (useSuggested === 'no') {
+              const custom = (await prompt(`  Canonical token for ${label} [${group.names.join(', ')}] (empty to skip): `)).trim();
+              if (custom.toLowerCase() === 'q' || custom.toLowerCase() === 'quit') {
+                out(''); out('Quit. No changes were made.'); result.status = 'quit'; return result;
+              }
+              if (custom && group.names.includes(custom)) chosen = custom;
+              else if (custom) out(c(ANSI.yellow, `  ${custom} is not one of ${group.names.join(', ')} — skipped`));
+            }
+            if (chosen) {
+              for (const name of group.names) {
+                if (name !== chosen) canonical[name] = chosen;
+              }
+              out(c(ANSI.green, `  ✓ canonical ${chosen} for ${label}`));
+            } else {
+              out(c(ANSI.yellow, `  skipped canonical decision for ${label}`));
+            }
+          }
         } else {
           out(`  ${f.id}: see \`polish explain ${f.id}\` for guidance, or use \`polish confirm\` with a decisions file`);
         }
+      }
+      if (Object.keys(canonical).length > 0) {
+        report = cross(graph, null, { canonical });
+        actions = plan(report.findings || []);
+        out(c(ANSI.green, `  ${Object.keys(canonical).length} canonical decision(s) applied to this run`));
+        if (!actions.some(a => a.judgmental)) out('No judgmental decisions needed.');
       }
       if (decisions.length > 0) {
         out('');

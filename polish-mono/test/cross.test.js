@@ -6,6 +6,8 @@ import { fileURLToPath } from 'url';
 import { scan } from '../src/scan.js';
 import { cross } from '../src/cross.js';
 import { measure } from '../src/measure.js';
+import { plan } from '../src/plan.js';
+import { generateDiffs } from '../src/diff.js';
 
 const DEMO = fileURLToPath(new URL('../../examples/walkthrough/demo-project/', import.meta.url));
 const TMP_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '.cross-tmp');
@@ -277,4 +279,65 @@ test('cross 0-token note points at polish seed', () => {
   assert.match(note, /polish seed/);
   assert.match(note, /:root/);
   fs.rmSync(TMP_DIR, { recursive: true, force: true });
+});
+test('duplicate-value canonical is a suggestion until explicitly confirmed', () => {
+  const graph = getGraph();
+  const suggested = cross(graph).findings.find(f => f.id === 'duplicate-value');
+  assert.ok(suggested.evidence.length > 0);
+  assert.ok(suggested.evidence.every(ev => ev.primaryConfirmed === false));
+
+  const confirmed = cross(graph, null, {
+    canonical: { '--background': '--bg', '--gold': '--accent' }
+  }).findings.find(f => f.id === 'duplicate-value');
+  assert.ok(confirmed.evidence.length > 0);
+  assert.ok(confirmed.evidence.every(ev => ev.primaryConfirmed === true));
+  assert.equal(confirmed.evidence.find(ev => ev.secondary === '--background').primary, '--bg');
+  assert.equal(confirmed.evidence.find(ev => ev.secondary === '--gold').primary, '--accent');
+
+  const patches = generateDiffs(plan([confirmed]));
+  assert.ok(patches.length > 0, 'confirmed canonical decisions should produce patches');
+  assert.ok(patches.every(p => p.after === 'var(--bg)' || p.after === 'var(--accent)'));
+});
+function withTempProject(files, fn) {
+  const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '.cross-namespace-tmp');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  try {
+    for (const [name, content] of Object.entries(files)) {
+      fs.writeFileSync(path.join(dir, name), content);
+    }
+    return fn(dir);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('cross does not treat ordinary token categories as competing namespaces', () => {
+  withTempProject({
+    'tokens.css': ':root {\n  --color-primary: #3366ff;\n  --space-sm: 8px;\n  --radius-md: 4px;\n}\n.a { color: var(--color-primary); padding: var(--space-sm); border-radius: var(--radius-md); }\n'
+  }, (dir) => {
+    const report = cross(scan(dir));
+    assert.equal(report.findings.find(f => f.id === 'namespace'), undefined);
+  });
+});
+
+test('cross still flags a custom color family competing with --color-*', () => {
+  withTempProject({
+    'tokens.css': ':root {\n  --color-primary: #3366ff;\n  --bg-primary: #3366ff;\n}\n.a { color: var(--color-primary); background: var(--bg-primary); }\n'
+  }, (dir) => {
+    const report = cross(scan(dir));
+    const ns = report.findings.find(f => f.id === 'namespace');
+    assert.ok(ns, 'custom color family should be flagged against the color category');
+    assert.ok(ns.evidence.some(e => e.family === 'bg'));
+    assert.ok(ns.evidence.some(e => e.family === 'color'));
+  });
+});
+
+test('cross allows one custom namespace when it does not overlap category kinds', () => {
+  withTempProject({
+    'tokens.css': ':root {\n  --space-sm: 8px;\n  --brand-primary: #3366ff;\n}\n.a { padding: var(--space-sm); color: var(--brand-primary); }\n'
+  }, (dir) => {
+    const report = cross(scan(dir));
+    assert.equal(report.findings.find(f => f.id === 'namespace'), undefined);
+  });
 });

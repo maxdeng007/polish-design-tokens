@@ -24,7 +24,7 @@
 2. **审查** — 交叉比对声明与引用，发现问题
 3. **应用** — 为机械性修复生成并执行补丁，附带备份
 
-**范围说明：** polish 检测的 13 类发现中，仅 `duplicate-value` 会被自动修复。其余 12 类会被标记，交由人工或 AI 代理审查——polish 告诉你哪里有问题，但如何修复的决定权在你。
+**范围说明：** polish 检测的 13 类发现中，仅 `duplicate-value` 可以自动修复，而且必须先由你显式确认规范令牌（`--canonical secondary=primary`、别名决策或向导）。第一个声明只是建议；其余 12 类会被标记，交由人工或 AI 代理审查。
 
 ## 为什么不用 Stylelint 或 ESLint？
 
@@ -104,8 +104,9 @@ polish 零依赖，开箱即用。以下四个可选技能与工具可增强体�
 **适合 CLI 用户。** 标准的四步流水线：
 
 ```bash
-# 1. 审计项目中的令牌问题
-polish audit ./my-project --ignore=node_modules,dist > findings.json
+# 1. 审计项目中的令牌问题。
+#    对每个批准的 duplicate-value 修复添加 --canonical secondary=primary。
+polish audit ./my-project --ignore=node_modules,dist --canonical=--secondary=--primary > findings.json
 
 # 2. 将发现转换为排序后的计划
 polish plan findings.json > plan.json
@@ -117,6 +118,8 @@ polish diff plan.json > patches.json
 polish apply patches.json --target=./my-project
 ```
 
+将 `--secondary=--primary` 替换为你项目中的真实令牌名。若省略 `--canonical`，`duplicate-value` 只保留建议，不会生成别名补丁。你也可以在交互式向导或 HTML 报告中确认别名。
+
 **或者直接运行 `polish`（不带参数）** 即可启动交互式向导——它会逐步引导你完成全部五个步骤，每步都有确认提示，无需记忆 JSON 文件或命令参数。详见下方 [交互式向导](#交互式向导)。
 
 **一键命令。** 无需串联 JSON 文件，快速、可重复使用：
@@ -125,17 +128,17 @@ polish apply patches.json --target=./my-project
 # 只读健康检查——发现错误时退出码为 1，适合 CI
 polish check ./my-project
 
-# 一键修复——扫描、应用机械性补丁并备份，其余问题标记供你审查
-polish fix ./my-project
+# 一键修复——扫描、应用已显式确认的机械性补丁并备份，其余问题标记供你审查
+polish fix ./my-project --canonical=--secondary=--primary
 
 # 预览修复但不修改文件
-polish fix ./my-project --dry-run
+polish fix ./my-project --canonical=--secondary=--primary --dry-run
 
 # 生成交互式 HTML 报告——浏览器打开即可，勾选决策
 polish report ./my-project
 ```
 
-`polish check` 绝不修改文件——可安全用于 CI、pre-commit 钩子，或任何需要快速令牌健康快照的场景。`polish fix` 将完整的审计 → 计划 → 补丁 → 应用流水线合并为一条命令，仅应用机械性修复，并标记判断性问题供你审查。`polish report` 生成一个自包含的 HTML 文件，可直接分享给设计师——按严重程度着色展示发现，并为简单决策（删除孤儿令牌、别名重复值）提供复选框；勾选后下载 `decisions.json`，即可交给 `polish confirm` 执行。
+`polish check` 绝不修改文件——可安全用于 CI、pre-commit 钩子，或任何需要快速令牌健康快照的场景。`polish fix` 将完整的审计 → 计划 → 补丁 → 应用流水线合并为一条命令，仅应用你已显式确认规范令牌的修复，其余问题标记供你审查。`polish report` 生成一个自包含的 HTML 文件，可直接分享给设计师——按严重程度着色展示发现，解释每个决策的影响，并为重复值提供规范令牌下拉选择，同时保留简单决策复选框（删除孤儿令牌、别名重复值）；勾选后下载 `decisions.json`，即可交给 `polish confirm` 执行。
 
 ## AI 代理部署
 
@@ -173,7 +176,7 @@ findings.json → [polish plan] → plan.json → [polish diff] → patches.json
 
 接收发现（来自 `polish_audit`），生成有序的操作队列。每条发现被分类为：
 
-- **机械性（Mechanical）** — 可安全自动修复。无需人工决策。
+- **机械性（Mechanical）** — 已显式确认所需的规范决策，可安全自动修复。
 - **判断性（Judgmental）** — 需要人工判断。提交人工审查。
 
 发现按优先级排序：
@@ -184,7 +187,7 @@ findings.json → [polish plan] → plan.json → [polish diff] → patches.json
 | 2 | `dangling` | 令牌被引用但从未声明 | 判断性 |
 | 3 | `runtime-drift` | 运行时跨页面令牌值不一致 | 判断性 |
 | 4 | `orphan` | 已声明但从未被引用 | 判断性 |
-| 5 | `duplicate-value` | 多个令牌名共享同一值 | 机械性 |
+| 5 | `duplicate-value` | 多个令牌名共享同一值 | 确认规范令牌后为机械性 |
 | 6 | `namespace` | 多种命名族共存 | 判断性 |
 | 7 | `hardcoded` | 直接使用原始颜色/间距值而非令牌引用 | 判断性 |
 | 8 | `cascade-override` | CSS 层叠产生非预期的变异 | 判断性 |
@@ -194,7 +197,7 @@ findings.json → [polish plan] → plan.json → [polish diff] → patches.json
 | 12 | `tailwind-utility-var` | Tailwind v4 单工具变量 | 判断性 |
 | 13 | `literal-cluster` | 同一个字面值在项目中被反复使用——一个令牌候选。 | 判断性 |
 
-只有**机械性**发现（`duplicate-value`）会在下一阶段生成补丁。
+只有**机械性**发现会在下一阶段生成补丁。对于 `duplicate-value`，这意味着已通过 `--canonical`、别名决策或向导显式确认规范令牌；绝不会静默使用第一个声明。
 
 ### 2. 差异 — 生成补丁
 
@@ -226,7 +229,7 @@ polish                                  # 启动交互式向导
 polish wizard [--target=dir] [--ignore=a,b]  # 带确认提示的引导式流水线
 polish audit  <target> [--ignore=a,b] [--summary]  # 扫描并输出发现
 polish check  <target> [--ignore=a,b]              # 健康检查：只读摘要，退出码表示是否有错误
-polish fix    <target> [--ignore=a,b] [--dry-run]  # 一键修复：自动应用机械性补丁并备份
+polish fix    <target> [--ignore=a,b] [--dry-run] [--canonical=secondary=primary]  # 显式确认规范令牌后一键修复
 polish report <target> [--ignore=a,b] [--output=f] # 生成交互式 HTML 报告
 polish plan  <findings.json> [--summary]   # 将发现转换为有序操作列表
 polish diff  <plan.json> [--summary]       # 从计划生成机械性补丁
@@ -255,8 +258,8 @@ polish audit ./my-project --summary
 # 令牌审计摘要
 # ...
 # 发现 130 个问题：
-#   [判断性] 10 个 conflict
-#   [机械性] 34 个 duplicate-value
+#   [需工程处理] 10 个 conflict
+#   [可安全自动修复] 34 个 duplicate-value
 # ...
 ```
 
@@ -306,7 +309,7 @@ polish confirm decisions.json --target=./my-project --summary
 **`polish report`** 生成一个自包含的交互式 HTML 报告——在任意浏览器中打开，无需命令行或 JSON 即可审查发现。发现按严重程度着色，并分为错误/警告/信息三组。每张卡片展示发现类型、文件与行号、证据和建议；颜色值旁渲染色块，可一眼识别颜色。简单决策（删除孤儿令牌、别名重复值）配有复选框——勾选你同意的项，点击**下载**或**复制 decisions.json** 导出。报告同时给出下一步要运行的 `polish confirm` 命令，也可以把 `decisions.json` 交给 AI 代理执行。
 
 ```bash
-polish report ./my-project                        # 在目标目录写入 polish-report.html
+polish report ./my-project                        # 在当前目录写入 polish-report.html（扫描时自动排除）
 polish report ./my-project --output=report.html   # 写入指定路径
 polish report ./my-project --ignore=node_modules  # 跳过目录
 ```
@@ -328,8 +331,8 @@ polish
 # 继续构建操作计划？[Y/n/q] y
 #
 # 第 2 步：计划
-#   10 个判断性操作（建议人工审查）
-#   34 个机械性操作（可自动修复）
+#   需决策：10
+#   可安全自动修复：34
 # 继续审查决策并生成补丁？[Y/n/q] y
 #
 # 第 3 步：确认
@@ -425,10 +428,10 @@ const result = await apply(patches, './my-project');
 | 函数 | 签名 | 描述 |
 |----------|-----------|-------------|
 | `extract` | `(target: string, ignore?: string[]) → DeclarationGraph` | 扫描目录中的令牌声明和引用 |
-| `audit` | `(target: string, ignore?: string[], observation?: RuntimeObservation) → AuditReport` | 扫描 + 交叉比对，生成发现 |
-| `runPipeline` | `(target: string, ignore?: string[], observation?: RuntimeObservation) → PipelineResult` | 完整流水线：提取 → 审计 → 计划 → 差异（不应用） |
+| `audit` | `(target: string, ignore?: string[], observation?: RuntimeObservation, options?: { canonical?: Record<string,string> }) → AuditReport` | 扫描 + 交叉比对，生成发现 |
+| `runPipeline` | `(target: string, ignore?: string[], observation?: RuntimeObservation, options?: { canonical?: Record<string,string> }) → PipelineResult` | 完整流水线：提取 → 审计 → 计划 → 差异（不应用） |
 | `scan` | `(target: string, opts?: { ignore?: string[] }) → DeclarationGraph` | 底层扫描，与 `extract` 相同 |
-| `cross` | `(graph: DeclarationGraph, observation?: RuntimeObservation) → AuditReport` | 从声明图判定发现 |
+| `cross` | `(graph: DeclarationGraph, observation?: RuntimeObservation, options?: { canonical?: Record<string,string> }) → AuditReport` | 从声明图判定发现 |
 | `measure` | `(docs?: unknown[]) → RuntimeObservation` | 为审计规范化运行时观测数据 |
 | `plan` | `(findings: Finding[]) → PlanAction[]` | 将发现排序分类为操作队列 |
 | `generateDiffs` | `(planItems: PlanAction[]) → Patch[]` | 从计划生成机械性补丁 |
@@ -471,7 +474,7 @@ polish 扫描以下文件类型。每种类型均解析 CSS 自定义属性声�
 所有 10 个 MCP 工具均接受和返回 JSON。关键参数：
 
 - **`polish_extract`** — `{ target: string, ignore?: string[] }` → `DeclarationGraph`
-- **`polish_audit`** — `{ target: string, ignore?: string[], observation?: object }` → `{ findings, summary, graphSummary, observation }`
+- **`polish_audit`** — `{ target: string, ignore?: string[], observation?: object, canonical?: Record<string,string> }` → `{ findings, summary, graphSummary, observation }`
 - **`polish_measure`** — `{ documents: unknown[] }` → `RuntimeObservation`
 - **`polish_plan`** — `{ findings: Finding[] }` → `{ plan, summary }`
 - **`polish_diff`** — `{ plan: PlanAction[], target?: string }` → `{ patches, preview }`
@@ -493,9 +496,9 @@ polish 扫描以下文件类型。每种类型均解析 CSS 自定义属性声�
 
 ## 能发现什么
 
-**机械性（可通过 `polish diff` + `polish apply` 自动修复）：**
+**机械性（确认规范令牌后可通过 `polish diff` + `polish apply` 自动修复）：**
 
-- **`duplicate-value`** — 两个或更多令牌名共享同一值。修复：将次要令牌别名到主要令牌。
+- **`duplicate-value`** — 两个或更多令牌名共享同一值。修复：将次要令牌别名到显式确认的主要令牌。若未通过 `--canonical`、别名决策或向导确认，则只保留建议，不生成补丁。
 
 **判断性（标记供人工审查，不自动生成补丁）：**
 

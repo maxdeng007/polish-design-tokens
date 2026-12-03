@@ -178,6 +178,22 @@ export function isMechanical(id) {
   return FINDING_META[id]?.classification === 'mechanical';
 }
 
+/**
+ * Whether a concrete finding can be auto-fixed safely.
+ *
+ * Registry classification is necessary but not sufficient: duplicate-value
+ * fixes also need an explicitly confirmed canonical token. The suggested
+ * primary is only a hint and must never be treated as consent.
+ */
+export function isAutoFixable(finding) {
+  if (!finding || !isMechanical(finding.id)) return false;
+  if (finding.id !== 'duplicate-value') return true;
+  const evidence = Array.isArray(finding.evidence) ? finding.evidence : [];
+  return evidence.length > 0 && evidence.every(ev =>
+    ev && (ev.primaryConfirmed === true || ev.canonical === true)
+  );
+}
+
 /** Whether a finding id is judgmental (needs human review). */
 export function isJudgmental(id) {
   return FINDING_META[id]?.classification === 'judgmental';
@@ -197,4 +213,4 @@ export const JUDGMENTAL_IDS = new Set(
 );
 
 export { FINDING_META };
-export default { FINDING_META, getFindingMeta, listFindingIds, severityOf, priorityOf, classificationOf, isMechanical, isJudgmental, PRIORITY_ORDER, MECHANICAL_IDS, JUDGMENTAL_IDS };
+export default { FINDING_META, getFindingMeta, listFindingIds, severityOf, priorityOf, classificationOf, isMechanical, isAutoFixable, isJudgmental, PRIORITY_ORDER, MECHANICAL_IDS, JUDGMENTAL_IDS };

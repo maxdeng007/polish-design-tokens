@@ -24,6 +24,7 @@ const SAMPLE_FINDINGS = [
         secondary: '--background',
         primaryFile: 'src/tokens.css',
         primaryLine: 6,
+        primaryConfirmed: true,
         secondaryFile: 'src/tokens.css',
         secondaryLine: 7
       }
@@ -105,6 +106,7 @@ test('duplicate-value generates one patch per secondary evidence entry', () => {
           secondary: '--one',
           primaryFile: 'src/tokens.css',
           primaryLine: 2,
+          primaryConfirmed: true,
           secondaryFile: 'src/tokens.css',
           secondaryLine: 3
         },
@@ -115,6 +117,7 @@ test('duplicate-value generates one patch per secondary evidence entry', () => {
           secondary: '--two',
           primaryFile: 'src/tokens.css',
           primaryLine: 2,
+          primaryConfirmed: true,
           secondaryFile: 'src/tokens.css',
           secondaryLine: 4
         }
@@ -127,4 +130,42 @@ test('duplicate-value generates one patch per secondary evidence entry', () => {
   assert.equal(dupPatches[0].after, 'var(--bg)');
   assert.equal(dupPatches[0].line, 3, 'first patch targets first secondary line');
   assert.equal(dupPatches[1].line, 4, 'second patch targets second secondary line');
+});
+test('duplicate-value without a confirmed canonical produces no automatic patch', () => {
+  const finding = {
+    id: 'duplicate-value',
+    severity: 'warn',
+    title: 'duplicate values',
+    evidence: [{
+      value: '#123456',
+      primary: '--bg',
+      secondary: '--background',
+      primaryConfirmed: false,
+      secondaryFile: 'src/tokens.css',
+      secondaryLine: 3
+    }]
+  };
+  // Even a hand-built legacy plan item marked mechanical must not bypass the
+  // canonical-consent check.
+  const patches = generateDiffs([{ finding, mechanical: true }]);
+  assert.deepEqual(patches, []);
+});
+
+test('duplicate-value accepts an explicitly confirmed canonical override', () => {
+  const finding = {
+    id: 'duplicate-value',
+    severity: 'warn',
+    title: 'duplicate values',
+    evidence: [{
+      value: '#123456',
+      primary: '--bg',
+      secondary: '--background',
+      canonical: true,
+      secondaryFile: 'src/tokens.css',
+      secondaryLine: 3
+    }]
+  };
+  const patches = generateDiffs(plan([finding]));
+  assert.equal(patches.length, 1);
+  assert.equal(patches[0].after, 'var(--bg)');
 });

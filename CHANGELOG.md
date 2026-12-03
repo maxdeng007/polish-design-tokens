@@ -4,7 +4,8 @@ All notable changes to **polish** (`polish-design-tokens`) are documented here.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html):
-new capabilities bump the minor version, fixes and polish bump the patch version.
+new capabilities bump the minor version, fixes and polish bump the patch version,
+and breaking behavior changes bump the major version.
 
 **Core API frozen since v1.13.6.** The frozen core contract (init / seed /
 confirm / scan / preflight / vocab / instructions return structures) is
@@ -18,6 +19,44 @@ lands only in a later release together with migration notes. Nothing is removed
 silently in the same release that deprecates it.
 
 ## [Unreleased]
+
+## [2.0.0] - 2026-12-03
+
+**Breaking**
+
+`polish fix`, `plan()`, and `runPipeline()` no longer auto-alias ambiguous
+`duplicate-value` findings. A canonical token must be confirmed explicitly
+through `--canonical`, an alias decision, the wizard, or the API/MCP
+`canonical` option; without it, the duplicate remains a suggestion and no
+patch is generated. Integrations that relied on the old first-declaration
+behavior must pass an explicit canonical decision.
+
+### Fixed
+
+- **Generated reports no longer contaminate later audits** — every HTML report
+  carries a generator marker, and the scanner skips both marked reports and the
+  legacy `polish-report.html` filename. Reports now default to
+  `./polish-report.html` in the current working directory instead of the
+  audited target; `--output` can still place one anywhere.
+- **CLI next steps are copy-paste runnable** — audit summaries emit the full
+  JSON pipeline with the actual target (shell-quoted when needed), and apply
+  commands carry `--target`. Check/fix summaries point at the real target and
+  distinguish findings from mechanical patches.
+- **Duplicate-value auto-fixes require explicit canonical consent** — the first
+  declaration is now only a suggestion. A canonical token must be confirmed via
+  `--canonical secondary=primary`, an alias decision, the wizard, or the
+  `canonical` API/MCP option before an alias patch is generated. Ambiguous
+  duplicates are classified as judgmental and are never silently rewritten.
+- **Namespace findings no longer flag ordinary token categories** — `--color-*`
+  next to `--space-*` is treated as a normal taxonomy. A custom family is
+  flagged when it competes with another custom family or overlaps a category's
+  value kind (for example `--bg-*` colours next to `--color-*`).
+- **Human output uses decision language** — CLI summaries now say `Safe to
+  auto-fix`, `Needs a decision`, and `Needs engineering` instead of exposing
+  the internal mechanical/judgmental vocabulary.
+- **HTML reports are decision workspaces** — reports show role counts, include
+  plain-language guidance, and let reviewers choose the canonical token for
+  each duplicate-value group before exporting `decisions.json`.
 
 ## [1.13.6] - 2026-12-01
 
@@ -614,7 +653,8 @@ silently in the same release that deprecates it.
 - Findings translated to English; TypeScript type definitions added; automated
   tests and GitHub Actions CI workflow.
 
-[Unreleased]: https://github.com/maxdeng007/polish-design-tokens/compare/v1.8.1...HEAD
+[Unreleased]: https://github.com/maxdeng007/polish-design-tokens/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/maxdeng007/polish-design-tokens/compare/v1.13.6...v2.0.0
 [1.8.1]: https://github.com/maxdeng007/polish-design-tokens/compare/v1.8.0...v1.8.1
 [1.8.0]: https://github.com/maxdeng007/polish-design-tokens/compare/v1.7.2...v1.8.0
 [1.7.2]: https://github.com/maxdeng007/polish-design-tokens/compare/v1.7.1...v1.7.2

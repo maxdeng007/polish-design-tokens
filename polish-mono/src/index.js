@@ -41,11 +41,13 @@ export function extract(target, ignore = []) {
  * @param {string} target - directory path to scan
  * @param {string[]} [ignore=[]] - path fragments to skip
  * @param {object} [observation] - optional RuntimeObservation from measure()
+ * @param {object} [options] - { canonical?: Record<string,string> } explicit
+ *   secondary→primary token decisions for duplicate-value auto-fixes
  * @returns {object} AuditReport with findings array
  */
-export function audit(target, ignore = [], observation = null) {
+export function audit(target, ignore = [], observation = null, options = null) {
   const graph = scan(target, { ignore });
-  return cross(graph, observation);
+  return cross(graph, observation, options || undefined);
 }
 
 /**
@@ -54,11 +56,13 @@ export function audit(target, ignore = [], observation = null) {
  * @param {string} target - directory path to scan
  * @param {string[]} [ignore=[]] - path fragments to skip
  * @param {object} [observation] - optional RuntimeObservation from measure()
+ * @param {object} [options] - { canonical?: Record<string,string> } explicit
+ *   secondary→primary token decisions for duplicate-value auto-fixes
  * @returns {{graph: object, findings: Array, plan: Array, patches: Array}}
  */
-export function runPipeline(target, ignore = [], observation = null) {
+export function runPipeline(target, ignore = [], observation = null, options = null) {
   const graph = scan(target, { ignore });
-  const report = cross(graph, observation);
+  const report = cross(graph, observation, options || undefined);
   const actions = plan(report.findings || []);
   const patches = generateDiffs(actions);
   return { graph, findings: report.findings, plan: actions, patches };

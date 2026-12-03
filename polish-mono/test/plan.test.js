@@ -5,7 +5,7 @@ import { plan, PRIORITY_ORDER, MECHANICAL_IDS, JUDGMENTAL_IDS } from '../src/pla
 const SAMPLE_FINDINGS = [
   { id: 'orphan', severity: 'warn', title: 'orphan tokens' },
   { id: 'dangling', severity: 'error', title: 'dangling refs' },
-  { id: 'duplicate-value', severity: 'warn', title: 'duplicate values' },
+  { id: 'duplicate-value', severity: 'warn', title: 'duplicate values', evidence: [{ primary: '--bg', secondary: '--bg-2', primaryConfirmed: true }] },
   { id: 'conflict', severity: 'error', title: 'conflict' },
   { id: 'namespace', severity: 'info', title: 'namespace' }
 ];
@@ -81,4 +81,17 @@ test('plan handles unknown finding type', () => {
   assert.equal(result[0].type, 'unknown');
   assert.equal(result[0].mechanical, false);
   assert.equal(result[0].judgmental, false);
+});
+test('plan treats an unconfirmed duplicate-value canonical as judgmental', () => {
+  const result = plan([
+    {
+      id: 'duplicate-value',
+      severity: 'warn',
+      title: 'duplicate values',
+      evidence: [{ primary: '--bg', secondary: '--background', primaryConfirmed: false }]
+    }
+  ]);
+  assert.equal(result[0].mechanical, false);
+  assert.equal(result[0].judgmental, true);
+  assert.equal(result[0].type, 'judgmental');
 });

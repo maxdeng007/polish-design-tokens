@@ -9,8 +9,36 @@
  */
 
 import path from 'path';
+import { isAutoFixable } from './findings.js';
 
 const MECHANICAL_IDS = new Set(['duplicate-value']);
+
+/** Quote a value for safe copy-paste into a POSIX-style shell command. */
+function shellQuote(value) {
+  const s = String(value || '.');
+  if (/^[A-Za-z0-9_./=-]+$/.test(s)) return s;
+  return `'${s.replace(/'/g, `'\\''`)}'`;
+}
+
+function reportTarget(report) {
+  return report && report.target && report.target.value ? report.target.value : '.';
+}
+
+function canonicalFlags(canonical) {
+  return Object.entries(canonical || {})
+    .map(([secondary, primary]) => ` --canonical=${shellQuote(`${secondary}=${primary}`)}`)
+    .join('');
+}
+
+/** Append the full JSON pipeline with a concrete, runnable target. */
+function pushPipelineNextSteps(lines, target, canonical) {
+  const q = shellQuote(target);
+  lines.push('Next steps:');
+  lines.push(`  polish audit ${q}${canonicalFlags(canonical)} > findings.json`);
+  lines.push('  polish plan findings.json > plan.json');
+  lines.push('  polish diff plan.json > patches.json');
+  lines.push(`  polish apply patches.json --target=${q}`);
+}
 
 const ANSI = {
   reset: '\x1b[0m',
@@ -43,14 +71,16 @@ function cSeverity(severity, text) {
 function countByType(findings) {
   const byType = {};
   for (const f of findings) {
-    if (!byType[f.id]) byType[f.id] = { count: 0, title: f.title, severity: f.severity };
+    if (!byType[f.id]) byType[f.id] = { count: 0, title: f.title, severity: f.severity, autoFixable: true };
     byType[f.id].count++;
+    byType[f.id].autoFixable = byType[f.id].autoFixable && isAutoFixable(f);
   }
   return byType;
 }
 
 /** Format an audit report (output of cross()) as a plain-language summary. */
-export function formatAudit(report) {
+export function formatAudit(report, opts = {}) {
+  const canonical = opts.canonical || {};
   const lines = [];
   lines.push(c(ANSI.bold, 'Token Audit Summary'));
   lines.push(ANSI.bold ? '====================' : '====================');
@@ -75,28 +105,30 @@ export function formatAudit(report) {
     return lines.join('\n');
   }
 
-  lines.push(`Found ${findings.length} issue${findings.length === 1 ? '' : 's'}:`);
+  lines.push(`Found ${findings.length} finding${findings.length === 1 ? '' : 's'}:`);
   lines.push('');
 
   const byType = countByType(findings);
   for (const [type, info] of Object.entries(byType)) {
-    const label = MECHANICAL_IDS.has(type) ? c(ANSI.green, '[Mechanical]') : c(ANSI.yellow, '[Judgmental]');
+    const label = info.autoFixable
+      ? c(ANSI.green, '[Safe to auto-fix]')
+      : info.severity === 'error'
+        ? c(ANSI.red, '[Needs engineering]')
+        : c(ANSI.yellow, '[Needs a decision]');
     const typeName = cSeverity(info.severity, type);
     lines.push(`  ${label} ${info.count} ${typeName}`);
   }
 
   lines.push('');
 
-  const mechCount = findings.filter(f => MECHANICAL_IDS.has(f.id)).length;
+  const mechCount = findings.filter(f => isAutoFixable(f)).length;
   if (mechCount > 0) {
-    lines.push(c(ANSI.green, `${mechCount} can be auto-fixed.`));
+    lines.push(c(ANSI.green, `${mechCount} finding${mechCount === 1 ? '' : 's'} can be auto-fixed.`));
     lines.push('');
-    lines.push('Next steps:');
-    lines.push('  polish plan findings.json > plan.json');
-    lines.push('  polish diff plan.json > patches.json');
-    lines.push('  polish apply patches.json');
+    pushPipelineNextSteps(lines, reportTarget(report), canonical);
   } else {
-    lines.push(c(ANSI.yellow, 'No mechanical fixes available — all findings need your decision.'));
+    lines.push(c(ANSI.yellow, 'No automatic fixes available — all findings need a decision.'));
+    lines.push(`Review decisions: polish report ${shellQuote(reportTarget(report))}`);
   }
 
   return lines.join('\n');
@@ -120,8 +152,8 @@ export function formatPlan(actions) {
   for (const item of actions) {
     const f = item.finding || {};
     const label = item.mechanical
-      ? c(ANSI.green, 'mechanical')
-      : item.judgmental ? c(ANSI.yellow, 'judgmental') : 'unknown';
+      ? c(ANSI.green, 'safe to auto-fix')
+      : item.judgmental ? c(ANSI.yellow, 'needs a decision') : 'unknown';
     const id = cSeverity(f.severity, f.id || 'unknown');
     lines.push(`  ${item.priority}. ${id} (${label}) — ${f.title || 'no title'}`);
   }
@@ -130,8 +162,8 @@ export function formatPlan(actions) {
 
   const mech = actions.filter(a => a.mechanical).length;
   const judg = actions.filter(a => a.judgmental).length;
-  lines.push(`${c(ANSI.green, 'Mechanical:')} ${mech} (auto-fixable via polish diff + polish apply)`);
-  lines.push(`${c(ANSI.yellow, 'Judgmental:')} ${judg} (needs your decision)`);
+  lines.push(`${c(ANSI.green, 'Safe to auto-fix:')} ${mech}`);
+  lines.push(`${c(ANSI.yellow, 'Needs a decision:')} ${judg}`);
 
   return lines.join('\n');
 }
@@ -381,7 +413,8 @@ function countSeverity(findings) {
 }
 
 /** Format a health check report as a concise verdict for `polish check`. */
-export function formatCheck(report) {
+export function formatCheck(report, opts = {}) {
+  const canonical = opts.canonical || {};
   const lines = [];
   lines.push(c(ANSI.bold, 'Token Health Check'));
   lines.push('==================');
@@ -402,7 +435,7 @@ export function formatCheck(report) {
   }
 
   lines.push('');
-  lines.push(`Found ${findings.length} issue${findings.length === 1 ? '' : 's'}:`);
+  lines.push(`Found ${findings.length} finding${findings.length === 1 ? '' : 's'}:`);
   lines.push('');
 
   const byType = countByType(findings);
@@ -414,23 +447,32 @@ export function formatCheck(report) {
   lines.push('');
 
   const sev = countSeverity(findings);
+  const target = shellQuote(reportTarget(report));
+  const hasMechanical = findings.some(f => isAutoFixable(f));
   if (sev.error > 0) {
     lines.push(c(ANSI.red, `Health: ${sev.error} error${sev.error === 1 ? '' : 's'} need attention.`));
     lines.push('');
-    lines.push(c(ANSI.cyan, 'Run `polish fix <target>` to auto-resolve mechanical issues.'));
   } else if (sev.warn > 0) {
     lines.push(c(ANSI.yellow, `Health: ${sev.warn} warning${sev.warn === 1 ? '' : 's'} — no errors, but review recommended.`));
     lines.push('');
-    lines.push(c(ANSI.cyan, 'Run `polish fix <target>` to auto-resolve mechanical issues.'));
   } else {
     lines.push(c(ANSI.green, 'Health: clean — informational findings only.'));
+    return lines.join('\n');
+  }
+
+  if (hasMechanical) {
+    lines.push(c(ANSI.cyan, `Preview safe fixes: polish fix ${target}${canonicalFlags(canonical)} --dry-run`));
+    lines.push('Findings that need a decision will remain for review.');
+  } else {
+    lines.push(c(ANSI.cyan, `Review findings: polish report ${target}`));
   }
 
   return lines.join('\n');
 }
 
 /** Format a fix result (audit + apply summary + remaining judgmental) for `polish fix`. */
-export function formatFix(report, result) {
+export function formatFix(report, result, opts = {}) {
+  const canonical = opts.canonical || {};
   const lines = [];
   lines.push(c(ANSI.bold, 'Token Fix'));
   lines.push('==========');
@@ -454,16 +496,19 @@ export function formatFix(report, result) {
   const typeSummary = Object.entries(byType)
     .map(([type, info]) => `${info.count} ${type}`)
     .join(', ');
-  lines.push(`Found ${findings.length} issue${findings.length === 1 ? '' : 's'}: ${typeSummary}`);
+  lines.push(`Found ${findings.length} finding${findings.length === 1 ? '' : 's'}: ${typeSummary}`);
   lines.push('');
 
-  const mechanicalCount = findings.filter(f => MECHANICAL_IDS.has(f.id)).length;
+  const mechanicalCount = findings.filter(f => isAutoFixable(f)).length;
+  const patchCount = result.dryRun
+    ? (result.patches || []).length
+    : (result.applied || []).length + (result.failed || []).length;
   if (mechanicalCount > 0) {
     if (result.dryRun) {
-      lines.push(c(ANSI.yellow, `Preview: ${mechanicalCount} mechanical patch${mechanicalCount === 1 ? '' : 'es'} would be applied — no files modified. Re-run without --dry-run to apply.`));
+      lines.push(c(ANSI.yellow, `Preview: ${patchCount} mechanical patch${patchCount === 1 ? '' : 'es'} would be applied — no files modified. Re-run without --dry-run to apply.`));
       lines.push('');
     } else {
-      lines.push(`Applying ${mechanicalCount} mechanical patch${mechanicalCount === 1 ? '' : 'es'}...`);
+      lines.push(`Applying ${patchCount} mechanical patch${patchCount === 1 ? '' : 'es'}...`);
       lines.push('');
 
       const applied = (result.applied || []).length;
@@ -482,9 +527,9 @@ export function formatFix(report, result) {
     }
   }
 
-  const judgmental = findings.filter(f => !MECHANICAL_IDS.has(f.id));
+  const judgmental = findings.filter(f => !isAutoFixable(f));
   if (judgmental.length > 0) {
-    lines.push(c(ANSI.yellow, 'Remaining judgmental issues (need manual review):'));
+    lines.push(c(ANSI.yellow, 'Remaining findings that need a decision:'));
     lines.push('');
 
     const jByType = countByType(judgmental);
@@ -496,7 +541,7 @@ export function formatFix(report, result) {
   }
 
   lines.push('');
-  lines.push(c(ANSI.cyan, 'Run `polish check <target>` to verify.'));
+  lines.push(c(ANSI.cyan, `Run \`polish check ${shellQuote(reportTarget(report))}${canonicalFlags(canonical)}\` to verify.`));
 
   return lines.join('\n');
 }

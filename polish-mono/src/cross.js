@@ -11,6 +11,21 @@ import { suggestName } from './naming.js';
 
 const STATE_CLASS_RE = /^(is|has)[-_]|(^|[-_])(active|selected|disabled|hover|focus|open|closed|full|tight|empty|loading|error|warn|ok|done|on|off|muted|dim)([-_]|$)/i;
 
+/**
+ * Token families that describe a category of a design system rather than a
+ * competing namespace. `--color-*` next to `--space-*` is normal; `--bg-*`
+ * next to `--color-*` may be two color naming conventions and still needs
+ * review. Category families are only flagged when a custom family overlaps
+ * their value kinds.
+ */
+const CATEGORY_FAMILIES = new Set([
+  'color', 'space', 'spacing', 'font', 'radius', 'shadow', 'duration',
+  'easing', 'z', 'breakpoint', 'breakpoints', 'screen', 'screens', 'size',
+  'gap', 'opacity', 'width', 'height', 'weight', 'leading', 'tracking',
+  'elevation', 'motion', 'container', 'blur', 'inset', 'typography',
+  'layout', 'grid', 'flex', 'position'
+]);
+
 /** Split a selector into its component classes so we can spot state modifiers. */
 function selectorClasses(selector) {
   if (!selector) return [];
@@ -134,11 +149,14 @@ function buildDeclMap(graph) {
  * @param {object} [observation] RuntimeObservation from measure (optional)
  * @returns {object} AuditReport
  */
-function cross(graph, observation) {
+function cross(graph, observation, options) {
   const findings = [];
   const push = f => findings.push(f);
   const refMap = buildRefMap(graph);
   const declMap = buildDeclMap(graph);
+  const canonicalMap = options && options.canonical && typeof options.canonical === 'object'
+    ? options.canonical
+    : {};
 
   /* ---------------------------------------------------------- conflicts */
   for (const c of graph.conflicts || []) {
@@ -338,20 +356,44 @@ function cross(graph, observation) {
 
   /* --------------------------------------------------------- namespace */
   const families = new Map();
+  const familyKinds = new Map();
   for (const d of graph.declarations) {
     const fam = familyOf(d.name);
     if (!fam) continue;
     if (!families.has(fam)) families.set(fam, new Set());
     families.get(fam).add(d.name);
+    if (d.resolvedKind && d.resolvedKind !== 'other') {
+      if (!familyKinds.has(fam)) familyKinds.set(fam, new Set());
+      familyKinds.get(fam).add(d.resolvedKind);
+    }
   }
-  if (families.size > 1) {
+
+  const customFamilies = [...families.keys()].filter(f => !CATEGORY_FAMILIES.has(f));
+  const flaggedFamilies = new Set(customFamilies);
+
+  // A single custom family next to category families is only a namespace
+  // problem when it overlaps a category's value kind (e.g. --bg-* colours
+  // alongside --color-*). Multiple custom families are always worth review.
+  if (customFamilies.length === 1) {
+    const custom = customFamilies[0];
+    const customKinds = familyKinds.get(custom) || new Set();
+    for (const category of families.keys()) {
+      if (!CATEGORY_FAMILIES.has(category)) continue;
+      const categoryKinds = familyKinds.get(category) || new Set();
+      if ([...customKinds].some(k => categoryKinds.has(k))) flaggedFamilies.add(category);
+    }
+  }
+
+  if (flaggedFamilies.size > 1) {
+    const flagged = [...flaggedFamilies];
     push({
       id: 'namespace',
       severity: severityOf('namespace'),
-      title: `${families.size} naming families coexist`,
-      detail: [...families.entries()].sort((a, b) => b[1].size - a[1].size)
-        .map(([f, names]) => `--${f}-*（${names.size}）`).join('，'),
-      evidence: [...families.entries()].map(([f, names]) => {
+      title: `${flagged.length} naming families coexist`,
+      detail: flagged.sort((a, b) => (families.get(b)?.size || 0) - (families.get(a)?.size || 0))
+        .map(f => `--${f}-*（${families.get(f).size}）`).join('，'),
+      evidence: flagged.map(f => {
+        const names = families.get(f);
         const sample = [...names][0];
         const loc = declMap.get(sample) || {};
         return { family: f, tokens: [...names].slice(0, 6), count: names.size, file: loc.file, line: loc.line };
@@ -382,7 +424,28 @@ function cross(graph, observation) {
     const fams = new Set();
     names.forEach(f => fams.add(f));
     if (fams.size < 2) continue; // same family -> scale, not duplication
-    dupes.push({ value, names: [...names.keys()], families: [...fams] });
+
+    const allNames = [...names.keys()];
+    // The first declaration is only a suggestion. A canonical token becomes
+    // authoritative only when the caller explicitly maps a secondary to it.
+    let primary = allNames[0];
+    let primaryConfirmed = false;
+    for (const secondary of allNames) {
+      const requested = canonicalMap[secondary];
+      if (typeof requested === 'string' && requested !== secondary && allNames.includes(requested)) {
+        primary = requested;
+        primaryConfirmed = true;
+        break;
+      }
+    }
+    dupes.push({
+      value,
+      names: allNames,
+      families: [...fams],
+      primary,
+      primaryConfirmed,
+      secondaryNames: allNames.filter(n => n !== primary)
+    });
   }
   if (dupes.length) {
     push({
@@ -396,15 +459,16 @@ function cross(graph, observation) {
           const loc = declMap.get(n);
           if (loc) locByName.set(n, loc);
         }
-        const primaryLoc = locByName.get(d.names[0]) || {};
-        // One evidence entry per secondary name so diff.js generates a patch
-        // for each alias — not just the first one after the primary.
-        return d.names.slice(1).map(secondary => {
+        const primaryLoc = locByName.get(d.primary) || {};
+        // One evidence entry per secondary name so a confirmed canonical can
+        // produce one patch per alias — never an implicit first-declaration pick.
+        return d.secondaryNames.map(secondary => {
           const secLoc = locByName.get(secondary) || primaryLoc;
           return {
             value: d.value,
             names: d.names,
-            primary: d.names[0],
+            primary: d.primary,
+            primaryConfirmed: d.primaryConfirmed,
             secondary,
             primaryFile: primaryLoc.file,
             primaryLine: primaryLoc.line,
@@ -413,7 +477,7 @@ function cross(graph, observation) {
           };
         });
       }),
-      suggestion: 'Keep one canonical name per color and alias the rest to it, reducing guesswork about which one to use.'
+      suggestion: 'Choose one canonical name per color, then alias the rest to it. The first declaration is only a suggestion until you confirm it.'
     });
   }
 

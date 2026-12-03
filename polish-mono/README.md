@@ -72,7 +72,7 @@ polish agent init [--claude] [--cursor] [--windsurf] [--target=dir] [--force]  #
 polish wizard [--target=dir] [--ignore=a,b]  # Guided pipeline with confirmation prompts
 polish audit  <target> [--ignore=a,b] [--summary]  # Scan and output findings
 polish check  <target> [--ignore=a,b]              # Health check: read-only summary, exit code = errors
-polish fix    <target> [--ignore=a,b] [--dry-run]  # One-shot fix: apply mechanical patches with backup
+polish fix    <target> [--ignore=a,b] [--dry-run] [--canonical=secondary=primary]  # One-shot fix with explicit canonical consent
 polish report <target> [--ignore=a,b] [--output=f] # Generate interactive HTML report
 polish plan   <findings.json> [--summary]   # Convert findings to an ordered action list
 polish diff   <plan.json> [--summary]       # Generate mechanical patches from a plan
@@ -90,7 +90,7 @@ polish mcp                       # Start MCP server (JSON-RPC over stdin/stdout)
 
 `--summary` prints a human-readable summary instead of raw JSON. Findings are color-coded by severity on a TTY.
 
-**The mechanical/judgmental split is the core idea:** of the 13 finding types, only `duplicate-value` is auto-fixed. Everything else is surfaced with a clear explanation — the decision stays yours, never silently patched.
+**The mechanical/judgmental split is the core idea:** of the 13 finding types, only `duplicate-value` can be auto-fixed, and only after you explicitly confirm the canonical token (`--canonical secondary=primary`, an alias decision, or the wizard). The first declaration is only a suggestion. Everything else is surfaced with a clear explanation — the decision stays yours, never silently patched.
 
 ## Agent integration
 
@@ -176,7 +176,7 @@ Run `polish` with no arguments for a guided audit → plan → confirm → diff 
 findings.json → [polish plan] → plan.json → [polish diff] → patches.json → [polish apply] → files
 ```
 
-- **Plan** classifies findings as mechanical (auto-fixable) or judgmental (needs a decision), ranked by priority.
+- **Plan** classifies findings as mechanical (auto-fixable after any required canonical decision) or judgmental (needs a decision), ranked by priority.
 - **Diff** generates patches only for mechanical items.
 - **Apply** executes with backup protection — all-or-nothing: a failed run rolls back every file written.
 
@@ -208,9 +208,9 @@ TypeScript definitions are bundled — no `@types` package needed. Full signatur
 
 ## What it finds
 
-**Mechanical (auto-fixed by `polish diff` + `polish apply`):**
+**Mechanical (auto-fixed by `polish diff` + `polish apply` after canonical confirmation):**
 
-- **`duplicate-value`** — two or more token names share the same value. Fix: secondary tokens alias the primary.
+- **`duplicate-value`** — two or more token names share the same value. Fix: secondary tokens alias the explicitly confirmed primary. Without `--canonical`, an alias decision, or wizard confirmation, it stays a suggestion and produces no patch.
 
 **Judgmental (flagged for human review):** `conflict`, `dangling`, `orphan`, `namespace`, `hardcoded`, `runtime-drift`, `cascade-override`, `state-variation`, `theme-variation`, `dynamic-variable`, `literal-cluster` (repeated literal values — token candidates, the entry point for `polish seed`).
 

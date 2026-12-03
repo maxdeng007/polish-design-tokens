@@ -8,7 +8,17 @@
  * "Download decisions.json" generates a file ready for `polish confirm`.
  */
 
-const MECHANICAL_IDS = new Set(['duplicate-value']);
+import { POLISH_REPORT_GENERATOR, POLISH_REPORT_MARKER } from './lib/artifacts.js';
+import { getFindingMeta, isAutoFixable } from './findings.js';
+
+let reportGroupCounter = 0;
+
+/** Which human role should handle a finding. */
+function decisionRole(finding) {
+  if (isAutoFixable(finding)) return 'auto';
+  if (finding.severity === 'error') return 'engineering';
+  return 'design';
+}
 
 /** Escape HTML special characters to prevent injection. */
 function esc(text) {
@@ -82,7 +92,7 @@ function renderEvidence(ev) {
 
 /** Render a single finding card. */
 function renderFinding(finding) {
-  const isMechanical = MECHANICAL_IDS.has(finding.id);
+  const isMechanical = isAutoFixable(finding);
   const sevClass = finding.severity || 'info';
 
   const header = `
@@ -110,21 +120,56 @@ function renderFinding(finding) {
     ? `<p class="card-suggestion"><strong>Suggestion:</strong> ${esc(finding.suggestion)}</p>`
     : '';
 
+  const meta = getFindingMeta(finding.id);
+  const guidance = meta
+    ? `<details class="guidance">
+        <summary>Why this matters / how to decide</summary>
+        <p>${esc(meta.why)}</p>
+        <p>${esc(meta.fix)}</p>
+      </details>`
+    : '';
+
   // Build decision checkboxes for findings that map to simple decisions.
+  // Duplicate-value groups also get a canonical-token selector; changing it
+  // updates every alias checkbox in that group before decisions.json is read.
   const decisions = [];
+  const canonicalGroups = new Map();
   for (const ev of finding.evidence || []) {
     const dec = decisionFor(finding, ev);
-    if (dec) {
-      const label = decisionLabel(finding, ev);
-      const file = ev.secondaryFile || ev.file || '';
-      const line = ev.secondaryLine || ev.line || '';
-      const loc = file && line ? `${file}:${line}` : file || '';
-      decisions.push(`
-        <label class="decision-row">
-          <input type="checkbox" data-decision="${esc(dec)}"${loc ? ` data-loc="${esc(loc)}"` : ''}>
-          ${esc(label)}${loc ? ` <span class="decision-loc">${esc(loc)}</span>` : ''}
-        </label>`);
+    if (!dec) continue;
+    const file = ev.secondaryFile || ev.file || '';
+    const line = ev.secondaryLine || ev.line || '';
+    const loc = file && line ? `${file}:${line}` : file || '';
+
+    let labelHtml = esc(decisionLabel(finding, ev));
+    let groupAttr = '';
+    if (finding.id === 'duplicate-value' && Array.isArray(ev.names) && ev.names.length > 1) {
+      const key = `${ev.value || ''}|${ev.names.join('|')}`;
+      if (!canonicalGroups.has(key)) {
+        const id = `dup-${++reportGroupCounter}`;
+        canonicalGroups.set(key, { id, names: ev.names, primary: ev.primary });
+        const options = ev.names.map(name =>
+          `<option value="${esc(name)}"${name === ev.primary ? ' selected' : ''}>${esc(name)}</option>`
+        ).join('');
+        decisions.push(`
+        <div class="canonical-picker">
+          <label>Canonical token for <code>${esc(ev.value || 'this value')}</code>:
+            <select class="canonical-select" data-group="${id}" aria-label="Canonical token for ${esc(ev.value || 'duplicate value')}">
+              ${options}
+            </select>
+          </label>
+        </div>`);
+      }
+      const group = canonicalGroups.get(key);
+      groupAttr = ` data-group-checkbox="${group.id}"`;
+      labelHtml = `Alias ${esc(ev.secondary)} → <span class="canonical-target">${esc(ev.primary)}</span>`;
     }
+
+    decisions.push(`
+        <label class="decision-row">
+          <input type="checkbox" data-decision="${esc(dec)}"${groupAttr}${loc ? ` data-loc="${esc(loc)}"` : ''}>
+          ${labelHtml}${loc ? ` <span class="decision-loc">${esc(loc)}</span>` : ''}
+        </label>`);
   }
   const decisionsHtml = decisions.length
     ? `<div class="decisions">${decisions.join('\n')}</div>`
@@ -139,15 +184,20 @@ function renderFinding(finding) {
       ${detail}
       ${evidence}
       ${suggestion}
+      ${guidance}
       ${decisionsHtml}
     </div>`;
 }
 
 /** Render the full HTML document. */
 export function generateReport(report) {
+  reportGroupCounter = 0;
   const findings = report.findings || [];
   const s = report.summary || {};
   const target = report.target && report.target.value ? report.target.value : '(unknown)';
+
+  const roleCounts = { auto: 0, design: 0, engineering: 0 };
+  for (const f of findings) roleCounts[decisionRole(f)]++;
 
   const stats = [];
   if (s.declarations !== undefined) stats.push(`${s.declarations} declarations`);
@@ -155,6 +205,9 @@ export function generateReport(report) {
   if (s.runtimeVariables !== undefined) stats.push(`${s.runtimeVariables} runtime vars`);
   if (s.runtimeDocuments !== undefined) stats.push(`${s.runtimeDocuments} runtime docs`);
   if (s.findings !== undefined) stats.push(`${s.findings} findings`);
+  stats.push(`${roleCounts.auto} safe to auto-fix`);
+  stats.push(`${roleCounts.design} design decision${roleCounts.design === 1 ? '' : 's'}`);
+  stats.push(`${roleCounts.engineering} engineering review${roleCounts.engineering === 1 ? '' : 's'}`);
 
   const bySev = { error: [], warn: [], info: [] };
   for (const f of findings) {
@@ -185,6 +238,8 @@ export function generateReport(report) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
+${POLISH_REPORT_MARKER}
+<meta name="generator" content="${POLISH_REPORT_GENERATOR}">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Polish Token Report — ${esc(target)}</title>
@@ -293,6 +348,19 @@ export function generateReport(report) {
     margin-right: 0.3rem;
   }
   .card-suggestion { font-size: 0.85rem; color: var(--muted); margin-bottom: 0.75rem; }
+  .guidance { font-size: 0.85rem; color: var(--muted); margin-bottom: 0.75rem; }
+  .guidance summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+  .guidance p { margin-top: 0.4rem; }
+  .canonical-picker { margin: 0.5rem 0; font-size: 0.85rem; color: var(--muted); }
+  .canonical-select {
+    margin-left: 0.4rem;
+    padding: 0.25rem 0.4rem;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--card-bg);
+    color: var(--text);
+    font-size: 0.85rem;
+  }
   .decisions { border-top: 1px solid var(--border); padding-top: 0.75rem; }
   .decision-row {
     display: flex;
@@ -433,6 +501,26 @@ export function generateReport(report) {
   var findingCount = document.getElementById('finding-count');
   var filterEmpty = document.getElementById('filter-empty');
   var severityFilter = 'all';
+
+  // Keep every alias checkbox in a duplicate group aligned with the chosen
+  // canonical token. The downloaded decisions.json is built from these
+  // data-decision attributes, so the selector is a real decision input.
+  var canonicalSelects = document.querySelectorAll('.canonical-select');
+  canonicalSelects.forEach(function(select) {
+    select.addEventListener('change', function() {
+      var group = select.getAttribute('data-group');
+      var boxes = document.querySelectorAll('input[data-group-checkbox="' + group + '"]');
+      boxes.forEach(function(cb) {
+        var dec;
+        try { dec = JSON.parse(cb.getAttribute('data-decision')); } catch (e) { return; }
+        dec.to = select.value;
+        cb.setAttribute('data-decision', JSON.stringify(dec));
+        var target = cb.parentElement.querySelector('.canonical-target');
+        if (target) target.textContent = select.value;
+      });
+      updateCount();
+    });
+  });
 
   function visibleCards() {
     var term = filterInput.value.trim().toLowerCase();

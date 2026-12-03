@@ -107,7 +107,7 @@ test('apply on demo project produces expected results', async () => {
   const { generateDiffs } = await import('../src/diff.js');
 
   const graph = scan(destDir);
-  const report = cross(graph);
+  const report = cross(graph, null, { canonical: { '--background': '--bg', '--gold': '--accent' } });
   const actions = plan(report.findings);
   const patches = generateDiffs(actions);
 

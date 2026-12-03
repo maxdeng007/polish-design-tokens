@@ -10,6 +10,7 @@
 import fs from 'fs';
 import path from 'path';
 import { parseSource, resolveValue, resolveVar, classify, normalizeLiteral, isAlias, isKeyword } from './lib/parse.js';
+import { POLISH_REPORT_FILENAME, isPolishReport } from './lib/artifacts.js';
 
 const SCAN_EXT = new Set(['.css', '.scss', '.less', '.html', '.htm', '.jsx', '.tsx', '.js', '.ts', '.mjs', '.cjs', '.vue', '.svelte']);
 const SKIP_DIR = new Set(['node_modules', '.git', '.svn', 'dist', 'build', 'out', 'coverage', '.next', '.nuxt', '.cache', '__pycache__', '.venv', 'venv', '.idea', '.vscode', 'target']);
@@ -66,9 +67,13 @@ function scan(target, opts) {
   for (const file of files) {
     const rel = path.relative(root, file);
     if (ignore.some(ig => rel.includes(ig))) continue;
+    // Never ingest our own HTML report. The filename check covers legacy
+    // reports; the marker covers custom output names and direct file scans.
+    if (path.basename(file) === POLISH_REPORT_FILENAME) continue;
     let text;
     try { text = fs.readFileSync(file, 'utf8'); } catch (e) { continue; }
     if (text.includes('\u0000')) continue; // binary
+    if (isPolishReport(text)) continue;
     fileList.push(rel);
     const parsed = parseSource(text, rel);
     declarations.push(...parsed.declarations);

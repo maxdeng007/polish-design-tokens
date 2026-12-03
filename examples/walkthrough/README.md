@@ -41,7 +41,12 @@ Point `polish_audit` at the project directory. It scans every CSS/SCSS/HTML/JS f
 {
   "name": "polish_audit",
   "arguments": {
-    "target": "examples/walkthrough/demo-project"
+    "target": "examples/walkthrough/demo-project",
+    "canonical": {
+      "--background": "--bg",
+      "--nm-bg": "--bg",
+      "--gold": "--accent"
+    }
   }
 }
 ```
@@ -50,7 +55,13 @@ Point `polish_audit` at the project directory. It scans every CSS/SCSS/HTML/JS f
 
 ```javascript
 import { audit } from 'polish-design-tokens';
-const report = audit('./examples/walkthrough/demo-project');
+const report = audit('./examples/walkthrough/demo-project', [], null, {
+  canonical: {
+    '--background': '--bg',
+    '--nm-bg': '--bg',
+    '--gold': '--accent'
+  }
+});
 // report.findings → the findings array
 ```
 
@@ -101,6 +112,7 @@ const report = audit('./examples/walkthrough/demo-project');
           "value": "#1a1a2e",
           "names": ["--bg", "--background", "--nm-bg"],
           "primary": "--bg",
+          "primaryConfirmed": true,
           "secondary": "--background",
           "primaryFile": "src/tokens.css",
           "primaryLine": 6,
@@ -111,6 +123,7 @@ const report = audit('./examples/walkthrough/demo-project');
           "value": "#1a1a2e",
           "names": ["--bg", "--background", "--nm-bg"],
           "primary": "--bg",
+          "primaryConfirmed": true,
           "secondary": "--nm-bg",
           "primaryFile": "src/tokens.css",
           "primaryLine": 6,
@@ -121,6 +134,7 @@ const report = audit('./examples/walkthrough/demo-project');
           "value": "#e05800",
           "names": ["--accent", "--gold"],
           "primary": "--accent",
+          "primaryConfirmed": true,
           "secondary": "--gold",
           "primaryFile": "src/tokens.css",
           "primaryLine": 11,
@@ -128,7 +142,7 @@ const report = audit('./examples/walkthrough/demo-project');
           "secondaryLine": 12
         }
       ],
-      "suggestion": "Keep one canonical name per color and alias the rest to it, reducing guesswork about which one to use."
+      "suggestion": "Choose one canonical name per color, then alias the rest to it. The first declaration is only a suggestion until you confirm it."
     },
     {
       "id": "orphan",
@@ -192,10 +206,10 @@ polish plan demo-findings.json > demo-plan.json
 | 1 | `conflict` | Judgmental | No — need to pick a canonical value |
 | 2 | `dangling` | Judgmental | No — need to decide whether to declare the token or remove the reference |
 | 4 | `orphan` | Judgmental | No — need to decide delete or keep |
-| 5 | `duplicate-value` | Mechanical | Yes — alias secondary to primary |
+| 5 | `duplicate-value` | Mechanical (canonical confirmed) | Yes — alias secondary to the confirmed primary |
 | 6 | `namespace` | Judgmental | No — need to unify naming families |
 
-**What this means**: only 1 finding (`duplicate-value`) is mechanical and will get patches. The other 4 are surfaced for human review — the tool won't touch them automatically.
+**What this means**: only 1 finding (`duplicate-value`) is mechanical after the canonical decisions above, so only it gets patches. The other 4 are surfaced for human review — the tool won't touch them automatically.
 
 ## Step 3 — Diff
 
@@ -329,8 +343,11 @@ polish apply demo-patches.json --target=examples/walkthrough/demo-project
 # 1. Install
 npm install -g polish-design-tokens
 
-# 2. Audit the demo project (via MCP or Node API — see README)
-#    The output is demo-findings.json (a full report object)
+# 2. Audit with explicit canonical decisions for the duplicate-value fixes
+polish audit demo-project \
+  --canonical=--background=--bg \
+  --canonical=--nm-bg=--bg \
+  --canonical=--gold=--accent > demo-findings.json
 
 # 3. Plan
 polish plan demo-findings.json > demo-plan.json
@@ -352,7 +369,13 @@ Or in one shot with the Node API:
 ```javascript
 import { runPipeline, apply } from 'polish-design-tokens';
 
-const { findings, plan, patches } = runPipeline('./demo-project');
+const { findings, plan, patches } = runPipeline('./demo-project', [], null, {
+  canonical: {
+    '--background': '--bg',
+    '--nm-bg': '--bg',
+    '--gold': '--accent'
+  }
+});
 console.log(`${findings.length} findings, ${patches.length} patches`);
 
 const result = await apply(patches, './demo-project');
