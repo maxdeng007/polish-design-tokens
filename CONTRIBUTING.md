@@ -107,7 +107,7 @@ Releases are fully tag-driven:
 
 The **Release** workflow (`.github/workflows/release.yml`) triggers on the tag:
 it re-runs the test suite, verifies the tag matches `package.json`, publishes
-to npm (using the `NPM_TOKEN` secret), and creates a GitHub release with
+to npm (using the `NPM_TOKEN_02` secret), and creates a GitHub release with
 auto-generated notes. No manual publish step is needed — and never run
 `npm publish` locally from a tag you also pushed.
 
