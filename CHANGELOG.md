@@ -20,6 +20,11 @@ silently in the same release that deprecates it.
 
 ## [Unreleased]
 
+### Documentation
+
+- **README upgrade guide** — added a 1.x → 2.0 comparison, explicit
+  canonical examples for CLI/Node/MCP, and corrected the MCP tool count to 12.
+
 ## [2.0.0] - 2026-12-03
 
 **Breaking**

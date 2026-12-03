@@ -4,7 +4,7 @@
 
 # polish — Design Token Superpower Tool
 
-**Extract · Critique · Apply** — a zero-dependency toolkit that closes the loop on CSS custom properties (design tokens). It scans stylesheets for token problems, classifies each finding, and auto-applies mechanical fixes while flagging judgmental ones for human decisions.
+**Extract · Critique · Apply** — a zero-dependency toolkit that closes the loop on CSS custom properties (design tokens). It scans stylesheets for token problems, classifies each finding, and applies explicitly confirmed mechanical fixes while flagging judgmental ones for human decisions.
 
 Works as a CLI, an MCP server for AI coding agents, or a Node.js module.
 
@@ -28,9 +28,9 @@ Design tokens — CSS custom properties like `--color-primary` — are powerful 
 
 ## Why Not Stylelint or ESLint?
 
-Stylelint and ESLint catch syntax errors and style-rule violations, but they don't understand token relationships. They can't tell you that `--background` duplicates `--bg`, or that a token you're referencing was never declared. polish builds a declaration graph and cross-references it to find exactly these structural token problems — then auto-fixes the mechanical ones and flags the rest for your judgment.
+Stylelint and ESLint catch syntax errors and style-rule violations, but they don't understand token relationships. They can't tell you that `--background` duplicates `--bg`, or that a token you're referencing was never declared. polish builds a declaration graph and cross-references it to find exactly these structural token problems — then applies the fixes you explicitly confirm and flags the rest for your judgment.
 
-The mechanical/judgmental split is the core idea: problems with one safe answer are fixed automatically; problems that need a decision are surfaced, never silently patched.
+The mechanical/judgmental split is the core idea: fixes with an explicitly confirmed safe answer are applied automatically; everything else is surfaced for a decision, never silently patched.
 
 ## Installation
 
@@ -140,6 +140,27 @@ polish report ./my-project
 
 `polish check` never modifies files — it's safe to run in CI, pre-commit hooks, or any time you want a quick token health snapshot. `polish fix` collapses the full audit → plan → diff → apply pipeline into a single command, applying only fixes whose canonical token you explicitly confirmed and flagging the rest for review. `polish report` produces a self-contained HTML file you can share with designers — it color-codes findings by severity, explains why each decision matters, and includes canonical-token selectors plus checkboxes for simple decisions (delete an orphan token, alias a duplicate value); check them and download a `decisions.json` to feed into `polish confirm`.
 
+## Upgrading from 1.x
+
+v2.0.0 is a breaking release for duplicate-value automation.
+
+| Area | 1.x | 2.0 |
+|---|---|---|
+| Duplicate-value canonical | First declaration chosen automatically | First declaration is only a suggestion; explicit confirmation required |
+| `polish fix <target>` | Auto-aliased duplicates | Leaves duplicates untouched unless you pass `--canonical`, use the wizard, or apply a report/alias decision |
+| `plan()` / `runPipeline()` | Ambiguous duplicates were mechanical and produced patches | Ambiguous duplicates are judgmental and produce no patches |
+| Namespace heuristic | Any distinct first segments could warn | Normal category families such as `color` and `space` stay quiet; custom families are flagged when they compete or overlap a category's value kind |
+| Reports | Written into the target and could be re-scanned | Written to the current directory, marked and excluded from scans; include role summaries, guidance, and canonical selectors |
+| Human output | `Mechanical` / `Judgmental` | `Safe to auto-fix` / `Needs a decision` / `Needs engineering` |
+
+To keep automation explicit, pass the canonical token:
+
+```bash
+polish fix ./my-project --canonical=--heading=--text
+```
+
+For Node.js, pass `{ canonical: { '--heading': '--text' } }` as the fourth argument to `audit()` / `runPipeline()` (or the third argument to `cross()`). For MCP, pass the same `canonical` map to `polish_audit` before `polish_plan` and `polish_diff`.
+
 ## AI Agent Deployment
 
 **For AI coding agents.** The most common workflow: give your AI coding agent (Qoder, Claude, etc.) the GitHub repo URL and ask it to set up and run polish. The agent will:
@@ -148,6 +169,8 @@ polish report ./my-project
 2. Register the MCP server (see below)
 3. Use `polish_audit` to scan the target project
 4. Use `polish_plan` → `polish_diff` → `polish_apply` to fix mechanical issues
+
+To generate duplicate-value patches, pass a `canonical` map to `polish_audit` (for example `{ "--heading": "--text" }`). Without it, duplicate-value findings remain suggestions and produce no patches.
 
 All `polish apply` operations create `.backup` files before modifying any file. The run is strictly all-or-nothing: if a patch fails pre-validation nothing is written (status `aborted`), and an execution-time failure rolls every written file back from its backup (status `rolledBack`) — review the apply report and use `polish rollback` to restore.
 
@@ -410,7 +433,10 @@ import { plan, generateDiffs, apply } from 'polish-design-tokens';
 import { extract, audit, runPipeline, measure, runWizard } from 'polish-design-tokens';
 
 // Full pipeline: scan → audit → plan → diff (does NOT apply)
-const { graph, findings, plan, patches } = runPipeline('./my-project');
+// Optional: confirm canonical tokens for duplicate-value fixes.
+const { graph, findings, plan, patches } = runPipeline('./my-project', [], null, {
+  canonical: { '--heading': '--text' }
+});
 
 // Interactive wizard (audit → plan → diff → apply with prompts)
 const wizardResult = await runWizard({ target: './my-project' });
@@ -471,7 +497,7 @@ Files inside `node_modules`, `dist`, `build`, `.git`, `.next`, `.cache`, and oth
 
 ### MCP Integration Details
 
-All 10 MCP tools accept and return JSON. Key parameters:
+All 12 MCP tools accept and return JSON. Key parameters:
 
 - **`polish_extract`** — `{ target: string, ignore?: string[] }` → `DeclarationGraph`
 - **`polish_audit`** — `{ target: string, ignore?: string[], observation?: object, canonical?: Record<string,string> }` → `{ findings, summary, graphSummary, observation }`

@@ -4,7 +4,7 @@
 
 # polish — Make AI-generated pages maintainable
 
-**AI-generated pages start messy: hardcoded colors, duplicated values, and naming that splits every time the model re-invents the wheel.** polish cleans that up — it scans your project for token problems, tells you exactly what needs a human decision, and applies the mechanical fixes with backups.
+**AI-generated pages start messy: hardcoded colors, duplicated values, and naming that splits every time the model re-invents the wheel.** polish cleans that up — it scans your project for token problems, tells you exactly what needs a human decision, and applies explicitly confirmed fixes with backups.
 
 Works as a CLI, an MCP server for AI coding agents, or a Node.js module. Zero runtime dependencies.
 
@@ -61,6 +61,15 @@ polish check <target> --summary     # re-audit: expect zero literal clusters
 ```
 
 Both journeys use the same core commands — no vocab/seed/confirm vocabulary required to get started.
+
+## Upgrading from 1.x
+
+v2.0.0 changes duplicate-value automation:
+
+- **1.x:** the first declaration became the canonical token automatically, so `polish fix <target>` could alias duplicates without asking.
+- **2.0:** the first declaration is only a suggestion. Pass `--canonical secondary=primary`, confirm the alias in the wizard or HTML report, or provide the `canonical` map through the API/MCP. Without that decision, `plan()` / `runPipeline()` classify the duplicate as judgmental and `polish diff` produces no patch.
+
+Other 2.0 changes: normal token categories such as `--color-*` and `--space-*` no longer trigger namespace warnings, reports are excluded from scans and include canonical selectors, and human output uses decision-focused labels.
 
 ## All commands
 
@@ -185,7 +194,9 @@ findings.json → [polish plan] → plan.json → [polish diff] → patches.json
 ```javascript
 import { audit, runPipeline, seed, preflight, createDemo, init, agentInit } from 'polish-design-tokens';
 
-const { graph, findings, plan, patches } = runPipeline('./my-project'); // scan → audit → plan → diff (no apply)
+const { graph, findings, plan, patches } = runPipeline('./my-project', [], null, {
+  canonical: { '--heading': '--text' } // optional: confirm duplicate-value fixes
+});
 
 const demo = createDemo();                    // write the sample project (the demo command's fixture)
 const initResult = await init('./my-project'); // one-command onboarding: detect mode, write contract (+ draft tokens)
