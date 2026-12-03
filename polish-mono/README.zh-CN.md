@@ -4,7 +4,7 @@
 
 # polish — 让 AI 生成的页面变成可维护的
 
-**AI 生成的页面一开始总是很乱：硬编码的颜色、重复的值、每次生成都重新发明一遍的命名。** polish 负责收拾——扫描项目中的令牌问题，明确指出哪些需要人做决定，并用备份安全地应用机械性修复。
+**AI 生成的页面一开始总是很乱：硬编码的颜色、重复的值、每次生成都重新发明一遍的命名。** polish 负责收拾——扫描项目中的令牌问题，明确指出哪些需要人做决定，并用备份安全地应用已显式确认的修复。
 
 可以作为 CLI、AI 编码 agent 的 MCP 服务器，或 Node.js 模块使用。零运行时依赖。
 
@@ -61,6 +61,15 @@ polish check <target> --summary     # 复检：期望零 literal-cluster
 ```
 
 两条旅程共用同一批核心命令——开始用不需要知道 vocab/seed/confirm 这些内部词。
+
+## 从 1.x 升级
+
+v2.0.0 对 duplicate-value 自动化做了破坏性调整：
+
+- **1.x：** 自动把第一个声明作为规范令牌，所以 `polish fix <target>` 可以不询问就合并重复值。
+- **2.0：** 第一个声明只是建议。请传 `--canonical secondary=primary`，在向导或 HTML 报告中确认别名，或通过 API/MCP 提供 `canonical` 映射。没有这个决策时，`plan()` / `runPipeline()` 会把重复值归为判断性，`polish diff` 不生成补丁。
+
+其他 2.0 变化：`--color-*` 与 `--space-*` 等正常分类不再触发命名空间告警；报告自动排除在扫描之外，并提供规范令牌选择器；人类可读输出改用决策导向标签。
 
 ## 所有命令
 
@@ -184,7 +193,9 @@ findings.json → [polish plan] → plan.json → [polish diff] → patches.json
 ```javascript
 import { audit, runPipeline, seed, preflight, createDemo, init, agentInit } from 'polish-design-tokens';
 
-const { graph, findings, plan, patches } = runPipeline('./my-project'); // scan → audit → plan → diff（不应用）
+const { graph, findings, plan, patches } = runPipeline('./my-project', [], null, {
+  canonical: { '--heading': '--text' } // 可选：确认 duplicate-value 修复
+});
 
 const demo = createDemo();                    // 写入样例项目（demo 命令的固定输入）
 const initResult = await init('./my-project'); // 一条命令接入：判定模式、写入契约（含令牌草稿）

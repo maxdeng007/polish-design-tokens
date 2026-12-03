@@ -4,7 +4,7 @@
 
 # polish — 设计令牌超能力工具
 
-**提取 · 审查 · 应用** — 一个零依赖工具包，闭环管理 CSS 自定义属性（设计令牌）。它扫描样式表中的令牌问题，对每条发现进行分类，自动应用机械性修复，同时将需要人工判断的问题标记出来交由人工决定。
+**提取 · 审查 · 应用** — 一个零依赖工具包，闭环管理 CSS 自定义属性（设计令牌）。它扫描样式表中的令牌问题，对每条发现进行分类，应用已显式确认的机械性修复，同时将需要人工判断的问题标记出来交由人工决定。
 
 可作为 CLI、AI 编程代理的 MCP 服务器，或 Node.js 模块使用。
 
@@ -28,9 +28,9 @@
 
 ## 为什么不用 Stylelint 或 ESLint？
 
-Stylelint 和 ESLint 能捕获语法错误和风格规则违规，但它们不理解令牌之间的关系。它们无法告诉你 `--background` 与 `--bg` 重复，也无法告诉你引用的令牌从未被声明。polish 构建声明图并交叉比对，精准定位这些结构性令牌问题——然后自动修复机械性问题，将其余标记供你判断。
+Stylelint 和 ESLint 能捕获语法错误和风格规则违规，但它们不理解令牌之间的关系。它们无法告诉你 `--background` 与 `--bg` 重复，也无法告诉你引用的令牌从未被声明。polish 构建声明图并交叉比对，精准定位这些结构性令牌问题——然后应用你显式确认的修复，其余标记供你判断。
 
-机械/判断分流是核心理念：有唯一安全答案的问题自动修复；需要决策的问题会被暴露出来，绝不静默打补丁。
+机械/判断分流是核心理念：有显式确认的安全答案时自动修复；其余一律暴露出来等待决策，绝不静默打补丁。
 
 ## 安装
 
@@ -140,6 +140,27 @@ polish report ./my-project
 
 `polish check` 绝不修改文件——可安全用于 CI、pre-commit 钩子，或任何需要快速令牌健康快照的场景。`polish fix` 将完整的审计 → 计划 → 补丁 → 应用流水线合并为一条命令，仅应用你已显式确认规范令牌的修复，其余问题标记供你审查。`polish report` 生成一个自包含的 HTML 文件，可直接分享给设计师——按严重程度着色展示发现，解释每个决策的影响，并为重复值提供规范令牌下拉选择，同时保留简单决策复选框（删除孤儿令牌、别名重复值）；勾选后下载 `decisions.json`，即可交给 `polish confirm` 执行。
 
+## 从 1.x 升级
+
+v2.0.0 对 duplicate-value 自动化做了破坏性调整。
+
+| 方面 | 1.x | 2.0 |
+|---|---|---|
+| 重复值的规范令牌 | 自动采用第一个声明 | 第一个声明只是建议，必须显式确认 |
+| `polish fix <target>` | 自动把重复值改成别名 | 未传 `--canonical`、未使用向导或未应用报告/别名决策时，不修改重复值 |
+| `plan()` / `runPipeline()` | 未确认的重复值也属于机械性，会生成补丁 | 未确认的重复值属于判断性，不生成补丁 |
+| 命名空间启发式 | 任意不同首段都可能告警 | `color`、`space` 等正常分类不再告警；自定义族在互相竞争或与分类的值类型重叠时才告警 |
+| 报告 | 写入被审计目录，可能被再次扫描 | 默认写入当前目录，带标记并自动排除；包含角色统计、决策说明和规范令牌选择器 |
+| 人类可读输出 | `Mechanical` / `Judgmental` | `Safe to auto-fix` / `Needs a decision` / `Needs engineering` |
+
+要显式保留自动化，请传入规范令牌：
+
+```bash
+polish fix ./my-project --canonical=--heading=--text
+```
+
+Node.js 中，把 `{ canonical: { '--heading': '--text' } }` 作为 `audit()` / `runPipeline()` 的第四个参数（或 `cross()` 的第三个参数）。MCP 中，在 `polish_plan` 和 `polish_diff` 之前，把同一个 `canonical` 映射传给 `polish_audit`。
+
 ## AI 代理部署
 
 **适合 AI 编程代理。** 最常见的工作流：将 GitHub 仓库地址交给你的 AI 编程代理（Qoder、Claude 等），让它设置并运行 polish。代理会：
@@ -148,6 +169,8 @@ polish report ./my-project
 2. 注册 MCP 服务器（见下文）
 3. 使用 `polish_audit` 扫描目标项目
 4. 使用 `polish_plan` → `polish_diff` → `polish_apply` 修复机械性问题
+
+若要生成 duplicate-value 补丁，请向 `polish_audit` 传入 `canonical` 映射（例如 `{ "--heading": "--text" }`）。否则重复值发现只保留建议，不生成补丁。
 
 所有 `polish apply` 操作在修改任何文件前都会创建 `.backup` 备份文件。运行严格遵循全有或全无：补丁预检失败时不写入任何内容（状态 `aborted`），执行时失败会把本次运行写入的所有文件从备份回滚（状态 `rolledBack`）——请检查 apply 报告，并可用 `polish rollback` 恢复。
 
@@ -410,7 +433,10 @@ import { plan, generateDiffs, apply } from 'polish-design-tokens';
 import { extract, audit, runPipeline, measure, runWizard } from 'polish-design-tokens';
 
 // 完整流水线：扫描 → 审计 → 计划 → 差异（不应用）
-const { graph, findings, plan, patches } = runPipeline('./my-project');
+// 可选：为 duplicate-value 修复确认规范令牌
+const { graph, findings, plan, patches } = runPipeline('./my-project', [], null, {
+  canonical: { '--heading': '--text' }
+});
 
 // 交互式向导（审计 → 计划 → 差异 → 应用，带确认提示）
 const wizardResult = await runWizard({ target: './my-project' });
@@ -471,7 +497,7 @@ polish 扫描以下文件类型。每种类型均解析 CSS 自定义属性声�
 
 ### MCP 集成详情
 
-所有 10 个 MCP 工具均接受和返回 JSON。关键参数：
+所有 12 个 MCP 工具均接受和返回 JSON。关键参数：
 
 - **`polish_extract`** — `{ target: string, ignore?: string[] }` → `DeclarationGraph`
 - **`polish_audit`** — `{ target: string, ignore?: string[], observation?: object, canonical?: Record<string,string> }` → `{ findings, summary, graphSummary, observation }`
