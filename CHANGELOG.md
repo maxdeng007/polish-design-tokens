@@ -20,6 +20,10 @@ silently in the same release that deprecates it.
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-04
+
+**Non-breaking**
+
 ### Added
 
 - **Seed reuses existing tokens** — when a literal already matches a root
@@ -704,7 +708,8 @@ behavior must pass an explicit canonical decision.
 - Findings translated to English; TypeScript type definitions added; automated
   tests and GitHub Actions CI workflow.
 
-[Unreleased]: https://github.com/maxdeng007/polish-design-tokens/compare/v2.0.1...HEAD
+[Unreleased]: https://github.com/maxdeng007/polish-design-tokens/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/maxdeng007/polish-design-tokens/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/maxdeng007/polish-design-tokens/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/maxdeng007/polish-design-tokens/compare/v1.13.6...v2.0.0
 [1.8.1]: https://github.com/maxdeng007/polish-design-tokens/compare/v1.8.0...v1.8.1
