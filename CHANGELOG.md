@@ -34,6 +34,10 @@ silently in the same release that deprecates it.
 
 ### Fixed
 
+- **Report toolbar responsiveness** — filter chips, counts, and action buttons
+  now wrap instead of overlapping. On phone-sized screens the toolbar is no
+  longer sticky and the action buttons stack full-width, so labels such as
+  “Copy decisions.json” are not clipped.
 - **Minified/vendor assets are skipped by default** — directory scans ignore
   `*.min.js`, `*.min.css`, `vendor`, `bower_components`, and common third-party
   directories, so vendored libraries no longer dominate literal clusters.

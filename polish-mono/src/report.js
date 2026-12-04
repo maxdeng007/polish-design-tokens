@@ -466,11 +466,11 @@ ${POLISH_REPORT_MARKER}
     margin-bottom: 1.5rem;
     z-index: 10;
   }
-  .toolbar-inner { display: flex; align-items: center; gap: 1rem; }
-  .filter-group { display: flex; align-items: center; gap: 0.75rem; flex: 1; min-width: 0; }
+.toolbar-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; }
+  .filter-group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; flex: 1 1 26rem; min-width: 0; }
   .filter-input {
-    flex: 1;
-    min-width: 12rem;
+    flex: 1 1 14rem;
+    min-width: 0;
     padding: 0.4rem 0.75rem;
     border: 1px solid var(--border);
     border-radius: 6px;
@@ -479,7 +479,7 @@ ${POLISH_REPORT_MARKER}
     color: var(--text);
   }
   .filter-input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-  .filter-chips { display: flex; gap: 0.25rem; }
+  .filter-chips { display: flex; flex-wrap: wrap; gap: 0.25rem; }
   .chip {
     background: var(--card-bg);
     color: var(--muted);
@@ -501,8 +501,9 @@ ${POLISH_REPORT_MARKER}
     color: var(--muted);
     margin-bottom: 1.5rem;
   }
-  .toolbar-count { font-size: 0.9rem; color: var(--muted); }
+  .toolbar-count { font-size: 0.9rem; color: var(--muted); white-space: nowrap; }
   .download-btn {
+    flex-shrink: 0;
     background: var(--accent);
     color: #fff;
     border: none;
@@ -510,6 +511,8 @@ ${POLISH_REPORT_MARKER}
     border-radius: 6px;
     font-size: 0.9rem;
     font-weight: 600;
+    line-height: 1.3;
+    white-space: normal;
     cursor: pointer;
     transition: opacity 0.15s;
   }
@@ -531,6 +534,17 @@ ${POLISH_REPORT_MARKER}
     font-size: 0.78rem;
   }
   footer { margin-top: 2rem; text-align: center; color: var(--muted); font-size: 0.8rem; }
+  @media (max-width: 900px) {
+    .toolbar { position: static; }
+  }
+  @media (max-width: 720px) {
+    body { padding: 1rem; }
+    .toolbar-inner { gap: 0.6rem; }
+    .filter-group { flex-basis: 100%; }
+    .filter-input { flex-basis: 100%; }
+    .toolbar-count { white-space: normal; }
+    .download-btn { flex: 1 1 100%; }
+  }
 </style>
 </head>
 <body>
