@@ -143,3 +143,47 @@ test('seed keeps same-value-different-kind clusters as two tokens in tokens.css'
   fs.rmSync(TMP, { recursive: true, force: true });
 });
 
+test('seed skips minified assets and honors ignore fragments', () => {
+  fs.mkdirSync(path.join(TMP, 'generated'), { recursive: true });
+  fs.writeFileSync(path.join(TMP, 'a.css'), 'a { color: #fff; }\nb { color: #fff; }\n', 'utf8');
+  fs.writeFileSync(path.join(TMP, 'lib.min.js'), 'const a={color:"#000"};const b={color:"#000"};\n', 'utf8');
+  fs.writeFileSync(path.join(TMP, 'generated', 'b.css'), 'a { color: #123456; }\nb { color: #123456; }\n', 'utf8');
+  const result = seed(TMP, { ignore: ['generated'] });
+  const seedJson = JSON.parse(fs.readFileSync(result.seedFile, 'utf8'));
+  assert.deepEqual(seedJson.values.map(v => v.value), ['#fff']);
+  fs.rmSync(TMP, { recursive: true, force: true });
+});
+test('seed reuses existing root tokens instead of inventing names', () => {
+  fs.rmSync(TMP, { recursive: true, force: true });
+  fs.mkdirSync(TMP, { recursive: true });
+  fs.writeFileSync(
+    path.join(TMP, 'input.css'),
+    ':root { --brand: #176b4d; --radius: 18px; }\n.a { color: #176b4d; border-radius: 18px; }\n.b { color: #176b4d; border-radius: 18px; }\n.c { font-size: 18px; }\n.d { font-size: 18px; }\n',
+    'utf8'
+  );
+  const result = seed(TMP);
+  const seedJson = JSON.parse(fs.readFileSync(result.seedFile, 'utf8'));
+  const colorEntry = seedJson.map.find(m => m.value === '#176b4d' && m.kind === 'color');
+  assert.ok(colorEntry, 'color literal cluster should be present');
+  assert.equal(colorEntry.chosenName, '--brand');
+  assert.equal(colorEntry.existingToken, true);
+  assert.equal(colorEntry.namingConfidence, 'high');
+  assert.match(colorEntry.suggestionBasis, /existing token --brand/);
+
+  const radiusEntry = seedJson.map.find(m => m.value === '18px' && m.kind === 'radius');
+  assert.ok(radiusEntry, 'radius literal cluster should be present');
+  assert.equal(radiusEntry.chosenName, '--radius');
+  assert.equal(radiusEntry.existingToken, true);
+
+  const fontEntry = seedJson.map.find(m => m.value === '18px' && m.kind === 'font-size');
+  assert.ok(fontEntry, 'font-size literal cluster should be present');
+  assert.notEqual(fontEntry.chosenName, '--radius');
+  assert.equal(fontEntry.existingToken, false);
+
+  const css = fs.readFileSync(result.tokensCss, 'utf8');
+  assert.ok(!css.includes('--brand:'), 'existing color token must not be duplicated in the draft');
+  assert.ok(!css.includes('--radius:'), 'existing radius token must not be duplicated in the draft');
+  assert.ok(css.includes('font-size'), 'new font-size token should remain in the draft');
+  assert.ok(seedJson.decisions.some(d => d.action === 'tokenize' && d.to === '--brand'));
+  fs.rmSync(TMP, { recursive: true, force: true });
+});

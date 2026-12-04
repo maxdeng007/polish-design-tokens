@@ -137,3 +137,12 @@ test('scan treats unquoted setProperty values as dynamic declarations', (t) => {
   assert.equal(decl.origin, 'js-setproperty');
   assert.ok(!graph.dangling.some(d => d.name === '--correlation-strength'), 'dynamic token must not be dangling');
 });
+test('scan skips minified assets in directory scans', (t) => {
+  const dir = makeDir(t, {
+    'app.js': 'const answer = 42;\n',
+    'lib.min.js': 'const a={color:"#000"};const b={color:"#000"};\n',
+    'styles.min.css': 'a{color:#000}b{color:#000}\n'
+  });
+  const graph = scan(dir);
+  assert.deepEqual(graph.files, ['app.js']);
+});

@@ -7,7 +7,8 @@ import {
   formatApply,
   formatCheck,
   formatFix,
-  formatDoctor
+  formatDoctor,
+  formatSeed
 } from '../src/format.js';
 
 // --- formatAudit ---
@@ -528,4 +529,15 @@ test('formatAudit presents literal clusters as token candidates', () => {
   assert.ok(out.includes('Found 2 token candidates:'));
   assert.ok(out.includes('[Token candidates] 2 literal-cluster'));
   assert.ok(out.includes('Draft tokens: polish seed /test'));
+});
+test('formatSeed prints a runnable confirm path for redirected output', () => {
+  const out = formatSeed({
+    target: '/tmp/my project',
+    tokensCss: '/tmp/my tokens/tokens.css',
+    seedFile: '/tmp/my tokens/tokens.seed.json',
+    tokenCount: 1,
+    clusterCount: 1,
+    naming: { high: 0, medium: 0, low: 1 }
+  });
+  assert.ok(out.includes("polish confirm '/tmp/my tokens/tokens.seed.json' --target='/tmp/my project'"));
 });

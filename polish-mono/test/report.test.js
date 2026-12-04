@@ -323,3 +323,19 @@ test('polish report shows file and line evidence for literal clusters', () => {
   assert.ok(html.includes('tokens.css:1,2'), 'should show file and line evidence for the cluster');
   cleanup();
 });
+test('polish report toolbar wraps and adapts to narrow screens', () => {
+  const dir = makeProject(':root {\n  --text: #111827;\n}\n.a { color: var(--text); }\n');
+  const result = runCli(['report', dir]);
+  assert.equal(result.status, 0, `CLI should succeed: ${result.stderr}`);
+  const html = fs.readFileSync(path.join(dir, 'polish-report.html'), 'utf8');
+  const toolbar = html.match(/\.toolbar-inner\s*\{[^}]*\}/);
+  assert.ok(toolbar, 'should have a toolbar-inner rule');
+  assert.ok(toolbar[0].includes('flex-wrap: wrap'), 'toolbar items should wrap instead of overlapping');
+  const filterGroup = html.match(/\.filter-group\s*\{[^}]*\}/);
+  assert.ok(filterGroup, 'should have a filter-group rule');
+  assert.ok(filterGroup[0].includes('flex-wrap: wrap'), 'filter controls should wrap');
+  assert.ok(html.includes('@media (max-width: 900px)'), 'should disable sticky toolbar on smaller screens');
+  assert.ok(html.includes('@media (max-width: 720px)'), 'should stack controls on phone screens');
+  assert.ok(html.includes('.download-btn { flex: 1 1 100%; }'), 'phone action buttons should stack full-width');
+  cleanup();
+});

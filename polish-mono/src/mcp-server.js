@@ -399,7 +399,8 @@ const toolDefinitions = [
       properties: {
         target: { type: 'string', description: 'Directory path to scan for literal clusters' },
         output: { type: 'string', description: 'Directory to write tokens.css and tokens.seed.json (defaults to the target directory)' },
-        force: { type: 'boolean', description: 'Overwrite existing tokens.css / tokens.seed.json' }
+        force: { type: 'boolean', description: 'Overwrite existing tokens.css / tokens.seed.json' },
+        ignore: { type: 'array', items: { type: 'string' }, description: 'Path fragments to skip while scanning (e.g. generated output dirs)' }
       },
       required: ['target']
     },
@@ -412,7 +413,8 @@ const toolDefinitions = [
         seedFile: { type: 'string' },
         outputFiles: { type: 'array', items: { type: 'string' } },
         tokenCount: { type: 'number' },
-        clusterCount: { type: 'number' }
+        clusterCount: { type: 'number' },
+        existingCount: { type: 'number' }
       },
       required: ['tokensCss', 'seedFile', 'outputFiles', 'tokenCount', 'clusterCount']
     }

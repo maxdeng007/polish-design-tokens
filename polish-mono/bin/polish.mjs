@@ -367,11 +367,13 @@ async function main() {
 
   if (cmd === 'seed') {
     const target = resolve(positional[0] || '.');
+    const ignore = ignoreFlag ? ignoreFlag.split(',').map(s => s.trim()).filter(Boolean) : [];
     let result;
     try {
       result = runSeed(target, {
         output: outputFlag ? resolve(outputFlag) : undefined,
-        force: forceFlag
+        force: forceFlag,
+        ignore
       });
     } catch (e) {
       console.error(`Error: ${e.message}`);

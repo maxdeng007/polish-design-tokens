@@ -20,6 +20,32 @@ silently in the same release that deprecates it.
 
 ## [Unreleased]
 
+### Added
+
+- **Seed reuses existing tokens** — when a literal already matches a root
+  token of the same kind, `seed` maps it to that token (high confidence) and
+  omits it from the generated `tokens.css`, while `tokens.seed.json` keeps the
+  decision so `confirm` can replace the literal with `var(--existing)`.
+  Dimension matches are kind-aware: an `18px` font-size literal no longer maps
+  to `--radius: 18px`. Seed results now include `existingCount` and
+  `newTokenCount` while `tokenCount` keeps its original meaning.
+- **`seed --ignore`** — the CLI, Node API, and MCP `polish_seed` accept path
+  fragments to exclude generated output or other directories from the scan.
+
+### Fixed
+
+- **Report toolbar responsiveness** — filter chips, counts, and action buttons
+  now wrap instead of overlapping. On phone-sized screens the toolbar is no
+  longer sticky and the action buttons stack full-width, so labels such as
+  “Copy decisions.json” are not clipped.
+- **Minified/vendor assets are skipped by default** — directory scans ignore
+  `*.min.js`, `*.min.css`, `vendor`, `bower_components`, and common third-party
+  directories, so vendored libraries no longer dominate literal clusters.
+- **Seed next-step command uses the real output path** — when `--output` points
+  elsewhere, the suggested `polish confirm` command now references the full
+  `tokens.seed.json` path instead of a basename that only exists in another
+  directory.
+
 ## [2.0.1] - 2026-12-03
 
 **Non-breaking**

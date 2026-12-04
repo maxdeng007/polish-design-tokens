@@ -259,7 +259,7 @@ polish diff  <plan.json> [--summary]       # 从计划生成机械性补丁
 polish apply <patches.json> [--target=dir] [--summary]    # 应用补丁（创建 .backup 文件）
 polish rollback <backups.json> [--target=dir] [--summary]  # 从 apply 运行的备份清单恢复文件
 polish confirm <decisions.json> [--target=dir] [--summary]  # 应用设计师确认的判断性决策
-polish seed  <target> [--output=dir] [--force] [--summary]   # 从字面簇生成草稿 tokens.css + tokens.seed.json
+polish seed  <target> [--output=dir] [--force] [--ignore=a,b] [--summary]   # 从字面簇生成草稿 tokens.css + tokens.seed.json
 polish demo  [--target=dir]                                # 生成可复现的示例 AI 生成项目
 polish init  [target] [--mode=auto|generate|migrate|greenfield] [--starter=brand]
               [--agent=claude|cursor|windsurf|none] [--force]
@@ -547,6 +547,8 @@ polish 扫描以下文件类型。每种类型均解析 CSS 自定义属性声�
 1. 运行 `polish seed <target>`，生成草稿 `tokens.css` 与权威的 `tokens.seed.json`（命名映射 + `tokenize` 决策）。
 2. 在 `tokens.seed.json` 中编辑令牌名称，使其符合你的命名规范。
 3. 运行 `polish confirm tokens.seed.json --target=<target>`，将字面值替换为 `var()` 引用。
+
+目录扫描默认跳过压缩资源（`*.min.js`、`*.min.css`）和常见 vendor 目录；用 `--ignore=outputs,vendor` 进一步排除生成产物。如果字面值已匹配项目中的根令牌，`seed` 会复用该令牌而不是新造名字，`tokens.css` 只包含真正新增的令牌。
 
 备份与回滚照常生效——每次 `confirm` 运行在写入前都会备份，运行失败时会自动回滚。
 

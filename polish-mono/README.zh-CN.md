@@ -88,7 +88,7 @@ polish diff   <plan.json> [--summary]       # 从计划生成机械性补丁
 polish apply  <patches.json> [--summary]    # 应用补丁（自动创建 .backup 文件）
 polish rollback <backups.json> [--target=dir] [--summary]  # 从 apply 备份清单恢复文件
 polish confirm <decisions.json> [--target=dir] [--summary]  # 应用设计师确认的判断性决策
-polish seed  <target> [--output=dir] [--force] [--summary]   # 从字面量簇生成 tokens.css + tokens.seed.json 草稿
+polish seed  <target> [--output=dir] [--force] [--ignore=a,b] [--summary]   # 从字面量簇生成 tokens.css + tokens.seed.json 草稿
 polish vocab <target|--starter=brand> [--summary]   # 把根令牌（或品牌起步集）读作结构化词表（只读）
 polish instructions [<target>]                        # 打印令牌契约文本，可粘贴进 AI 工具（只读）
 polish preflight <file> [--vocab=dir] [--summary]     # 对照词表检查文件硬编码字面量；有漂移则退出码 1（只读）

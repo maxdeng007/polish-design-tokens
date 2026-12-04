@@ -20,6 +20,8 @@ export interface SeedMapEntry {
   provisional: boolean;
   namingConfidence: 'high' | 'medium' | 'low';
   suggestionBasis: string;
+  /** True when the literal already matches a root token in the project. */
+  existingToken?: boolean;
 }
 
 /** Options for seed(). */
@@ -28,6 +30,8 @@ export interface SeedOptions {
   output?: string;
   /** Overwrite existing tokens.css / seed.json instead of throwing. */
   force?: boolean;
+  /** Path fragments to skip while scanning (e.g. generated output dirs). */
+  ignore?: string[];
 }
 
 /** Result of a successful seed() run. */
@@ -39,6 +43,10 @@ export interface SeedResult {
   outputFiles: string[];
   tokenCount: number;
   clusterCount: number;
+  /** Number of literal clusters mapped to an existing root token. */
+  existingCount: number;
+  /** Number of new tokens in the draft (tokenCount - existingCount). */
+  newTokenCount: number;
   naming: { high: number; medium: number; low: number };
   decisions: { action: string; value: string; kind: string; to: string }[];
 }
