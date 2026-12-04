@@ -88,7 +88,7 @@ polish diff   <plan.json> [--summary]       # Generate mechanical patches from a
 polish apply  <patches.json> [--summary]    # Apply patches (creates .backup files)
 polish rollback <backups.json> [--target=dir] [--summary]  # Restore files from an apply run backup manifest
 polish confirm <decisions.json> [--target=dir] [--summary]  # Apply designer-confirmed judgmental decisions
-polish seed  <target> [--output=dir] [--force] [--summary]   # Generate a draft tokens.css + tokens.seed.json from literal clusters
+polish seed  <target> [--output=dir] [--force] [--ignore=a,b] [--summary]   # Generate a draft tokens.css + tokens.seed.json from literal clusters
 polish vocab <target|--starter=brand> [--summary]   # Read root tokens (or a brand starter) as a structured vocab (read-only)
 polish instructions [<target>]                        # Print the token contract text for pasting into an AI tool (read-only)
 polish preflight <file> [--vocab=dir] [--summary]     # Check a file's hardcoded literals against a vocab; exit 1 if drift (read-only)

@@ -1,7 +1,7 @@
 /**
  * Handle polish_seed tool call.
  * Generate a draft tokens.css and tokens.seed.json from literal clusters.
- * @param {object} params - { target: string (required), output?: string, force?: boolean }
+ * @param {object} params - { target: string (required), output?: string, force?: boolean, ignore?: string[] }
  * @param {object} deps - Dependencies
  * @returns {Promise<object>} SeedResult
  */
@@ -12,7 +12,7 @@ export async function polish_seed(params, deps) {
     const target = params.target;
     if (!target) throw new Error('target is required');
 
-    const result = seed(target, { output: params.output, force: !!params.force });
+    const result = seed(target, { output: params.output, force: !!params.force, ignore: params.ignore || [] });
 
     return {
       target: result.target,
@@ -21,7 +21,8 @@ export async function polish_seed(params, deps) {
       seedFile: result.seedFile,
       outputFiles: result.outputFiles,
       tokenCount: result.tokenCount,
-      clusterCount: result.clusterCount
+      clusterCount: result.clusterCount,
+      existingCount: result.existingCount
     };
   } catch (err) {
     return {

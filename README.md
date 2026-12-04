@@ -259,7 +259,7 @@ polish diff  <plan.json> [--summary]       # Generate mechanical patches from a 
 polish apply <patches.json> [--target=dir] [--summary]    # Apply patches (creates .backup files)
 polish rollback <backups.json> [--target=dir] [--summary]  # Restore files from an apply run backup manifest
 polish confirm <decisions.json> [--target=dir] [--summary]  # Apply designer-confirmed judgmental decisions
-polish seed  <target> [--output=dir] [--force] [--summary]   # Generate a draft tokens.css + tokens.seed.json from literal clusters
+polish seed  <target> [--output=dir] [--force] [--ignore=a,b] [--summary]   # Generate a draft tokens.css + tokens.seed.json from literal clusters
 polish demo  [--target=dir]                                # Generate a reproducible sample AI-generated project
 polish init  [target] [--mode=auto|generate|migrate|greenfield] [--starter=brand]
               [--agent=claude|cursor|windsurf|none] [--force]
@@ -547,6 +547,8 @@ Projects with no existing token system can still adopt polish. `literal-cluster`
 1. Run `polish seed <target>` to generate a draft `tokens.css` and an authoritative `tokens.seed.json` (naming map + `tokenize` decisions).
 2. Edit the token names in `tokens.seed.json` to match your conventions.
 3. Run `polish confirm tokens.seed.json --target=<target>` to replace the literals with `var()` references.
+
+Directory scans skip minified assets (`*.min.js`, `*.min.css`) and common vendor directories by default; use `--ignore=outputs,vendor` to exclude generated output as well. If a literal already matches a root token in the project, `seed` maps it to that existing token instead of inventing a new name, and `tokens.css` only contains genuinely new tokens.
 
 Backups and rollback apply as usual — every `confirm` run is backed up before it writes, and a failed run is rolled back.
 

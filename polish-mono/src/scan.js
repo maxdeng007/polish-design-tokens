@@ -13,7 +13,8 @@ import { parseSource, resolveValue, resolveVar, classify, normalizeLiteral, isAl
 import { POLISH_REPORT_FILENAME, isPolishReport } from './lib/artifacts.js';
 
 const SCAN_EXT = new Set(['.css', '.scss', '.less', '.html', '.htm', '.jsx', '.tsx', '.js', '.ts', '.mjs', '.cjs', '.vue', '.svelte']);
-const SKIP_DIR = new Set(['node_modules', '.git', '.svn', 'dist', 'build', 'out', 'coverage', '.next', '.nuxt', '.cache', '__pycache__', '.venv', 'venv', '.idea', '.vscode', 'target']);
+const SKIP_DIR = new Set(['node_modules', '.git', '.svn', 'dist', 'build', 'out', 'coverage', '.next', '.nuxt', '.cache', '__pycache__', '.venv', 'venv', '.idea', '.vscode', 'target', 'vendor', 'bower_components', 'third_party', 'third-party']);
+const MINIFIED_RE = /\.min\.(?:js|css)$/i;
 
 function walk(root, out) {
   out = out || [];
@@ -28,6 +29,7 @@ function walk(root, out) {
       if (SKIP_DIR.has(entry.name)) continue;
       walk(full, out);
     } else if (entry.isFile()) {
+      if (MINIFIED_RE.test(entry.name)) continue;
       if (SCAN_EXT.has(path.extname(entry.name).toLowerCase())) out.push(full);
     }
   }

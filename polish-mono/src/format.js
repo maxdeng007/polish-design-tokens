@@ -301,8 +301,11 @@ export function formatRollback(result) {
 
 /** Format a seed result (output of seed()) as a plain-language summary. */
 export function formatSeed(result) {
+  const reused = result.existingCount
+    ? ` (${result.newTokenCount} new, ${result.existingCount} existing reused)`
+    : '';
   const lines = [
-    `Seed complete — ${result.clusterCount} cluster(s), ${result.tokenCount} token(s).`
+    `Seed complete — ${result.clusterCount} cluster(s), ${result.tokenCount} token(s)${reused}.`
   ];
   if (result.naming) {
     const n = result.naming;
@@ -312,8 +315,8 @@ export function formatSeed(result) {
     `  ${result.tokensCss}`,
     `  ${result.seedFile}`,
     '',
-    `Edit names in ${path.basename(result.seedFile)}, then run:`,
-    `  polish confirm ${path.basename(result.seedFile)} --target=${result.target}`
+    `Edit names in ${result.seedFile}, then run:`,
+    `  polish confirm ${shellQuote(result.seedFile)} --target=${shellQuote(result.target)}`
   );
   return lines.join('\n');
 }

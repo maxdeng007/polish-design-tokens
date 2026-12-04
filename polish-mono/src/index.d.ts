@@ -95,6 +95,10 @@ export interface SeedResult {
   tokenCount: number;
   /** Number of detected literal clusters. */
   clusterCount: number;
+  /** Number of literal clusters mapped to an existing root token. */
+  existingCount: number;
+  /** Number of new tokens in the draft (tokenCount - existingCount). */
+  newTokenCount: number;
   /** Confidence distribution of the suggested names (P2). */
   naming: { high: number; medium: number; low: number };
   /** Decisions derived from chosenName, ready for polish confirm. */
@@ -111,7 +115,7 @@ export interface SeedResult {
  */
 declare function seed(
   target: string,
-  opts?: { output?: string; force?: boolean },
+  opts?: { output?: string; force?: boolean; ignore?: string[] },
 ): SeedResult;
 
 /**
